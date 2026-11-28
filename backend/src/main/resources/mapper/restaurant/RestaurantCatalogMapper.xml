@@ -89,6 +89,14 @@
         ORDER BY city_name
     </select>
 
+    <select id="selectCityMapBounds" resultType="com.foodmap.restaurant.vo.RestaurantMapBoundsVo">
+        SELECT MIN(longitude) AS west, MAX(longitude) AS east,
+               MIN(latitude) AS south, MAX(latitude) AS north
+        FROM restaurants
+        WHERE deleted_at IS NULL AND city_name = #{cityName} AND needs_location = 0
+          AND longitude BETWEEN -180 AND 180 AND latitude BETWEEN -90 AND 90
+    </select>
+
     <!-- 独立抽取遍历完整合格ID；不沿用目录排序和10000条访问窗口。 -->
     <select id="selectPickerIds" resultType="long">
         SELECT r.id <include refid="catalogFrom"/>

@@ -10,6 +10,7 @@
 | --- | --- | --- | --- | --- |
 | GET | `/api/restaurant-categories` | 公开 | 200 | [分类](#categories) |
 | GET | `/api/restaurant-cities` | 公开 | 200 | [城市](#cities) |
+| GET | `/api/restaurant-cities/map-bounds` | 公开 | 200 | [详情与地图点位](#detail-map) |
 | GET | `/api/restaurants` | 公开 | 200 | [目录](#catalog) |
 | GET | `/api/restaurants/map-points` | 公开 | 200 | [详情与地图点位](#detail-map) |
 | GET | `/api/restaurants/{id}` | 公开 | 200 | [详情与地图点位](#detail-map) |
@@ -155,12 +156,15 @@
 
 | 方法 | 路径 | 权限 | 成功状态 |
 | --- | --- | --- | --- |
+| GET | `/api/restaurant-cities/map-bounds` | 公开 | 200 |
 | GET | `/api/restaurants/map-points` | 公开 | 200 |
 | GET | `/api/restaurants/{id}` | 公开 | 200 |
 
 **响应**
 
 `GET /api/restaurants/{id}`成功200，data为上述单条餐厅；不存在/已删除404 `RESTAURANT_NOT_FOUND`，停业可读。详情没有用户查询原点，distanceKm为null。
+
+`GET /api/restaurant-cities/map-bounds`要求 `cityName` 为受支持的地级行政区或直辖市全称。返回该城市公开店铺已确认的 GCJ-02 坐标范围 `{west,east,south,north}`，没有已确认的点位时返回 `data: null`。同一坐标可产生相等的边界，前端会保留最小总览范围。
 
 `GET /api/restaurants/map-points`允许匿名读取，必须提供四个视口边界，其他筛选及排序与目录相同；关键词也在视口内匹配。page/pageSize不改变候选集合，固定最多100家。data为`{points,records,matchedCount,returnedCount,limit:100,truncated,search}`：points包含id/name/latitude/longitude/score/reputationScore/pricePerPerson/businessStatus；records使用上述公开餐厅结构，包含标签、距离及正式封面，和points逐项同ID、同顺序，两者长度均为returnedCount。无结果时两数组为空。matchedCount为完整符合条件数量，truncated表示未全部返回；恰好100家且无更多结果时为false。前端明确显示完整数量和当前展示数量，不把截断集合称为全部。
 
@@ -170,7 +174,7 @@
 
 **副作用与限制**
 
-同一响应由同一批已确认坐标的店铺生成点位及卡片；SQL路径在一个RR只读快照中读取计数、店铺、标签与封面，ES关键词路径沿用版本回查与整次SQL降级规则。地图页仅使用本接口，不再并行查询目录分页或混入高德全城地点搜索；普通首页目录及投稿选址的地点搜索仍按原入口使用。用户移动/缩放地图后300毫秒防抖更新，关键词和筛选保留；程序点选定位、面板展开及卡片滚动不发起新范围查询。SDK尚未提供有效范围时不查询全站，失败保留并标明上次地图和卡片结果。HTTP成功200，只读，无新数据表或迁移。
+同一响应由同一批已确认坐标的店铺生成点位及卡片；SQL路径在一个RR只读快照中读取计数、店铺、标签与封面，ES关键词路径沿用版本回查与整次SQL降级规则。导航页以所选城市和当前视口共同约束候选结果。切换至其他城市时先取得该城市总览范围，再按实际视口查询点位。用户移动或缩放地图后防抖 300 毫秒更新，关键词和筛选保留。程序点选定位、面板展开及卡片滚动不发起新范围查询。SDK 尚未提供有效范围时不查询点位。当前城市更新失败时保留并标明上次结果，切换城市时清空旧结果。HTTP成功200，只读，无新数据表或迁移。
 
 <a id="album"></a>
 

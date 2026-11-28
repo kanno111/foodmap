@@ -1,11 +1,13 @@
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
 import type { CatalogFilters } from '@/modules/restaurant'
-import type { MapCamera } from '../api/mapApi'
+import type { MapBounds, MapCamera } from '../api/mapApi'
 import type { ViewportSnapshot } from './viewport'
 
 export interface MapBrowsingSnapshot {
   filters: CatalogFilters
+  cityName: string
+  cityBounds: MapBounds | null
   camera: MapCamera | null
   viewport: ViewportSnapshot
   selectedId: string | null

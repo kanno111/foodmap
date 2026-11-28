@@ -10,6 +10,8 @@ import {
 import type { RestaurantCategory, RestaurantPage } from '../api/restaurantApi'
 import type { CatalogFilters, RestaurantReadModel } from './restaurant.types'
 
+export const DEFAULT_RESTAURANT_CITY = '成都市'
+
 /** 目录保留浏览条件；电脑分页，手机累积服务端批次，均不在前端重新排序。 */
 export const useRestaurantCatalog = defineStore('restaurant-catalog', () => {
   const filters = reactive<CatalogFilters>({
@@ -20,12 +22,15 @@ export const useRestaurantCatalog = defineStore('restaurant-catalog', () => {
     maxPrice: null,
     maxDistanceMeters: null,
   })
-  const cityName = ref('成都市')
+  const cityName = ref(DEFAULT_RESTAURANT_CITY)
   const cities = ref<string[] | null>(null)
   const citiesLoading = ref(false)
   const citiesError = ref(false)
-  // 城市只影响首页目录，不修改与地图共用的筛选对象。
-  const queryFilters = computed(() => ({ ...filters, cityName: cityName.value }))
+  // 首页和地图共用城市选择，各自将它加入查询快照。
+  const queryFilters = computed(() => ({
+    ...filters,
+    cityName: cityName.value,
+  }))
   const queryKey = computed(() => JSON.stringify(queryFilters.value))
   async function loadCities(): Promise<void> {
     if (cities.value !== null || citiesLoading.value) return

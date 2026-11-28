@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, toValue, watch, type MaybeRef } from 'vue'
 import type { CatalogFilters, RestaurantReadModel } from '@/modules/restaurant'
 import { fetchMapPoints, type MapBounds, type MapPoint } from '../api/mapApi'
 import { toErrorMessage } from '@/shared/lib/toErrorMessage'
@@ -15,7 +15,11 @@ export interface ViewportSnapshot {
 }
 
 /** 地图范围决定候选集：单次响应原子更新点位和卡片，搜索、筛选均不脱离该范围。 */
-export function useViewport(filters: CatalogFilters, enabled = true, initial?: ViewportSnapshot) {
+export function useViewport(
+  filters: MaybeRef<CatalogFilters>,
+  enabled = true,
+  initial?: ViewportSnapshot,
+) {
   const bounds = ref<MapBounds | undefined>(initial?.bounds)
   const total = ref(initial?.total ?? 0)
   const rows = ref<RestaurantReadModel[]>(initial?.rows ?? []),
@@ -28,12 +32,24 @@ export function useViewport(filters: CatalogFilters, enabled = true, initial?: V
   let sequence = 0,
     controller: AbortController | undefined,
     timer: ReturnType<typeof setTimeout> | undefined
-  const currentKey = () => JSON.stringify([filters, bounds.value])
+  const currentKey = () => JSON.stringify([toValue(filters), bounds.value])
   function cancel() {
     sequence++
     controller?.abort()
     clearTimeout(timer)
     loading.value = false
+  }
+  /** 换城市时旧视口及点位立即失效，等待新城市的范围后再发请求。 */
+  function reset() {
+    cancel()
+    bounds.value = undefined
+    total.value = 0
+    rows.value = []
+    points.value = []
+    truncated.value = false
+    successfulKey.value = ''
+    searchNotice.value = ''
+    error.value = null
   }
   async function load() {
     if (!enabled) return
@@ -42,7 +58,7 @@ export function useViewport(filters: CatalogFilters, enabled = true, initial?: V
     if (!bounds.value) return
     const ticket = sequence,
       key = currentKey(),
-      snapshot = { ...filters },
+      snapshot = { ...toValue(filters) },
       area = { ...bounds.value }
     if (snapshot.sort === 'distance' && (snapshot.latitude == null || snapshot.longitude == null)) {
       rows.value = []
@@ -92,7 +108,7 @@ export function useViewport(filters: CatalogFilters, enabled = true, initial?: V
     bounds.value = { ...area }
     schedule()
   }
-  watch(filters, schedule, { deep: true, flush: 'sync' })
+  watch(() => toValue(filters), schedule, { deep: true, flush: 'sync' })
   onScopeDispose(cancel)
   return {
     /** 不缓存loading、定时器或请求控制器；未完成的查询在返回时使用新序号重发。 */
@@ -115,6 +131,7 @@ export function useViewport(filters: CatalogFilters, enabled = true, initial?: V
     truncated,
     move,
     load,
+    reset,
     stale: computed(() => Boolean(error.value) || loading.value),
     resultsCurrent: computed(() => successfulKey.value === currentKey()),
   }

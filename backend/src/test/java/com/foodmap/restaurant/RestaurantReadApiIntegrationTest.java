@@ -98,6 +98,38 @@ class RestaurantReadApiIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void cityOverviewAndMapPointsOnlyIncludeVisibleLocatedShopsInTheRequestedCity()
+            throws Exception {
+        jdbc.update("UPDATE restaurants SET city_name='成都市' WHERE id=101");
+        jdbc.update("UPDATE restaurants SET city_name='重庆市' WHERE id IN (102, 105)");
+        jdbc.update("UPDATE restaurants SET city_name='杭州市' WHERE id=103");
+        jdbc.update("UPDATE restaurants SET city_name='重庆市' WHERE id=104");
+        jdbc.update("UPDATE restaurants SET city_name='重庆市', needs_location=0,"
+                + " latitude=34, longitude=107 WHERE id=106");
+
+        mvc.perform(get("/api/restaurant-cities/map-bounds").param("cityName", "重庆市"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.west").value(103.9312))
+                .andExpect(jsonPath("$.data.east").value(103.9312))
+                .andExpect(jsonPath("$.data.south").value(30.7644))
+                .andExpect(jsonPath("$.data.north").value(31.7544));
+        mvc.perform(get("/api/restaurants/map-points").param("cityName", "重庆市")
+                        .param("west", "103").param("east", "108")
+                        .param("south", "30").param("north", "35"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.matchedCount").value(2))
+                .andExpect(jsonPath("$.data.points[*].id",
+                        org.hamcrest.Matchers.containsInAnyOrder("102", "105")))
+                .andExpect(jsonPath("$.data.records[*].id",
+                        org.hamcrest.Matchers.containsInAnyOrder("102", "105")));
+        mvc.perform(get("/api/restaurant-cities/map-bounds").param("cityName", "杭州市"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        mvc.perform(get("/api/restaurant-cities/map-bounds").param("cityName", "都江堰市"))
+                .andExpect(status().isBadRequest());
+    }
+
     /** 上下文启动前创建空库，由实际应用Flyway配置执行V1至V3，验证XML自动加载。 */
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) throws SQLException {
