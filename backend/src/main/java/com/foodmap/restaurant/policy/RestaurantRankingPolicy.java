@@ -15,7 +15,7 @@ import java.util.List;
 /** 已确认的首版近期口碑规则；精确和参与计算，不复用累计均分或页面舍入值。 */
 @Component
 public class RestaurantRankingPolicy {
-    public static final BigDecimal C = new BigDecimal("3.5");
+    public static final BigDecimal C = new BigDecimal("3.8");
     public static final int M = 2;
     public static final int MIN_PARTICIPANTS = 1;
     public static final int LIMIT = 20;

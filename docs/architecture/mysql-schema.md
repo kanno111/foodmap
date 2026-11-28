@@ -292,7 +292,7 @@ position范围0～7；同一餐厅内标签及位置分别唯一。
 | `service_sum` | `decimal(16,2)` | 否 | 服务累计分；默认0.00 |
 | `ambience_sum` | `decimal(16,2)` | 否 | 环境累计分；默认0.00 |
 | `overall_score_sum` | `decimal(16,2)` | 否 | 单条综合分累计值；默认0.00 |
-| `reputation_score` | `decimal(12,8)` | 是 | STORED生成列；普通餐厅与食堂五分制长期平滑口碑分，无计分用户为NULL；表达式为四维累计加权和÷2加7，再除以人数加2 |
+| `reputation_score` | `decimal(12,8)` | 是 | STORED生成列，V61 调整基准分。普通餐厅与食堂五分制长期平滑口碑分，无计分用户为 NULL。四维累计加权和除以 2 加 7.6，再除以人数加 2 |
 | `updated_at` | `timestamp(6)` | 否 | 最后修改时间；默认CURRENT_TIMESTAMP(6) |
 
 主键 `(restaurant_id)`。

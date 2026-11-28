@@ -291,6 +291,7 @@ class RestaurantRankingCalculationMySqlIntegrationTest {
             assertThat(view.getStatus()).isEqualTo("READY");
             var rules = json.readTree(row.getRulesSnapshot());
             assertThat(rules.get("m").asInt()).isEqualTo(2);
+            assertThat(rules.get("c").decimalValue()).isEqualByComparingTo("3.8");
             assertThat(rules.get("weights").get("taste").decimalValue())
                     .isEqualByComparingTo("0.70");
             assertThat(rules.get("campus").get("radiusMeters").doubleValue()).isEqualTo(5000);
@@ -298,7 +299,7 @@ class RestaurantRankingCalculationMySqlIntegrationTest {
         var item = items(result, "QINGSHUIHE", "WEEK").get(0);
         assertThat(item.get("tasteScore").decimalValue()).isEqualByComparingTo("4.5");
         assertThat(item.get("scoreSums").get("taste").decimalValue()).isEqualByComparingTo("13.5");
-        assertThat(item.get("sortingScore").decimalValue()).isEqualByComparingTo("4.1");
+        assertThat(item.get("sortingScore").decimalValue()).isEqualByComparingTo("4.22");
         assertThat(
                         json.writeValueAsString(
                                 codec.view(
@@ -376,7 +377,7 @@ class RestaurantRankingCalculationMySqlIntegrationTest {
         review(1L, 1, T.minusSeconds(100), "10");
         long lowTaste = review(2L, 2, T.minusSeconds(100), "10");
         jdbc.update("UPDATE reviews SET taste_score=7 WHERE id=?", lowTaste);
-        // 第二家原始加权3.95、口味3.5，平滑分3.65；仍应参与并成功发布。
+        // 第二家原始加权3.95、口味3.5，平滑分3.85；仍应参与并成功发布。
         assertThat(generation.generate()).isTrue();
         for (var key : RestaurantRankingKey.ALL) {
             var view = rankingRead.read(key.campusCode(), key.periodType());
@@ -386,7 +387,7 @@ class RestaurantRankingCalculationMySqlIntegrationTest {
             assertThat(item.getParticipantCount()).isEqualTo(1);
             if ("SHAHE".equals(key.campusCode())) {
                 assertThat(item.getTasteScore()).isEqualByComparingTo("3.5");
-                assertThat(item.getRecommendationScore()).isEqualByComparingTo("3.7");
+                assertThat(item.getRecommendationScore()).isEqualByComparingTo("3.9");
             }
         }
     }

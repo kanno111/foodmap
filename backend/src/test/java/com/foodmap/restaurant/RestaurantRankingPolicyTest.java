@@ -25,8 +25,8 @@ class RestaurantRankingPolicyTest {
         var stats = stats(1, 2, "18", "16", "14", "12");
         var result = policy.rank(List.of(candidate(1)), List.of(stats), area).getFirst();
         assertThat(result.tasteMean()).isEqualByComparingTo("4.5");
-        // 两人时原始加权分4.25与基准3.5各占一半。
-        assertThat(result.sortingScore()).isEqualByComparingTo("3.875");
+        // 两人时原始加权分4.25与基准3.8各占一半。
+        assertThat(result.sortingScore()).isEqualByComparingTo("4.025");
     }
 
     @Test
@@ -47,7 +47,7 @@ class RestaurantRankingPolicyTest {
                                 stats(5, 1, "7", "10", "10", "10")),
                         area);
         assertThat(result).extracting(value -> value.restaurant().getId()).containsExactly(1L, 5L);
-        assertThat(result.getFirst().sortingScore()).isLessThan(new BigDecimal("3.8"));
+        assertThat(result.getFirst().sortingScore()).isEqualByComparingTo("3.8666666666666667");
         assertThat(result.getLast().tasteMean()).isEqualByComparingTo("3.5");
     }
 
@@ -71,15 +71,15 @@ class RestaurantRankingPolicyTest {
                         List.of(candidate(10), candidate(2), candidate(1)),
                         List.of(
                                 stats(1, 2, "20", "20", "20", "20"),
-                                stats(10, 4, "40", "20", "40", "40"),
-                                stats(2, 4, "40", "20", "40", "40")),
+                                stats(10, 4, "40", "24", "40", "40"),
+                                stats(2, 4, "40", "24", "40", "40")),
                         area);
         assertThat(result)
                 .extracting(value -> value.restaurant().getId())
                 .containsExactly(2L, 10L, 1L);
         assertThat(result)
                 .allSatisfy(
-                        value -> assertThat(value.sortingScore()).isEqualByComparingTo("4.25"));
+                        value -> assertThat(value.sortingScore()).isEqualByComparingTo("4.4"));
     }
 
     @Test
