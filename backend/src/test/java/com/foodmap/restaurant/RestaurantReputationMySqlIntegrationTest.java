@@ -18,7 +18,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** V52→V53真实MySQL验证，所有DDL和统计写入仅发生在本次创建的随机隔离库。 */
+/** 真实MySQL验证基准迁移及后续统计更新，所有写入仅发生在本次创建的随机隔离库。 */
 @EnabledIfSystemProperty(named = "reputation.integration", matches = "true")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RestaurantReputationMySqlIntegrationTest {
@@ -41,10 +41,21 @@ class RestaurantReputationMySqlIntegrationTest {
         jdbc.update("INSERT INTO restaurant_review_statistics(restaurant_id,review_count,participant_count,taste_sum,value_sum,service_sum,ambience_sum,overall_score_sum) VALUES(901,1,1,10,10,10,10,10)");
         jdbc.update("INSERT INTO restaurant_review_statistics(restaurant_id) VALUES(902)");
         assertThat(score()).isEqualByComparingTo("3.75");
+        Flyway.configure().dataSource(url(database), username(), password()).target("60").load().migrate();
+        assertThat(score()).isEqualByComparingTo("4.0");
+        jdbc.update("INSERT INTO restaurants(id,name,category_code,created_by,deleted_at,delete_reason_code)"
+                + " VALUES(903,'已删除评分夹具','OTHER',1,CURRENT_TIMESTAMP(6),'SYSTEM')");
+        jdbc.update("INSERT INTO restaurant_review_statistics(restaurant_id,review_count,participant_count,"
+                + "taste_sum,value_sum,service_sum,ambience_sum,overall_score_sum)"
+                + " VALUES(903,1,1,8,8,8,8,8)");
         var before = jdbc.queryForMap("SELECT * FROM restaurant_review_statistics WHERE restaurant_id=901");
         var restaurant = jdbc.queryForMap("SELECT updated_at,search_projection_version FROM restaurants WHERE id=901");
-        migration().migrate();
-        assertThat(score()).isEqualByComparingTo("4.0");
+        var skippedVersions = jdbc.queryForList("SELECT search_projection_version FROM restaurants"
+                + " WHERE id IN (902,903) ORDER BY id", Long.class);
+        assertThat(migration().migrate().migrationsExecuted).isEqualTo(1);
+        assertThat(score()).isEqualByComparingTo("4.2");
+        assertThat(jdbc.queryForObject("SELECT reputation_score FROM restaurant_review_statistics"
+                + " WHERE restaurant_id=902", BigDecimal.class)).isNull();
         var after = jdbc.queryForMap("SELECT * FROM restaurant_review_statistics WHERE restaurant_id=901");
         before.remove("reputation_score");
         after.remove("reputation_score");
@@ -54,10 +65,13 @@ class RestaurantReputationMySqlIntegrationTest {
         long version = ((Number) restaurant.get("search_projection_version")).longValue() + 1;
         assertThat(jdbc.queryForObject("SELECT search_projection_version FROM restaurants WHERE id=901", Long.class))
                 .isEqualTo(version);
-        assertThat(jdbc.queryForList("SELECT restaurant_id FROM restaurant_search_outbox", Long.class))
+        assertThat(jdbc.queryForList("SELECT search_projection_version FROM restaurants"
+                + " WHERE id IN (902,903) ORDER BY id", Long.class)).isEqualTo(skippedVersions);
+        assertThat(jdbc.queryForList("SELECT DISTINCT restaurant_id FROM restaurant_search_outbox", Long.class))
                 .containsExactly(901L);
-        assertThat(jdbc.queryForObject("SELECT projection_version FROM restaurant_search_outbox WHERE restaurant_id=901", Long.class))
-                .isEqualTo(version);
+        assertThat(jdbc.queryForList("SELECT projection_version FROM restaurant_search_outbox"
+                + " WHERE restaurant_id=901 ORDER BY projection_version", Long.class))
+                .containsExactly(version - 1, version);
     }
 
     /** 只删除本次创建且严格匹配的数据库，不允许测试误删开发业务库。 */
@@ -74,7 +88,7 @@ class RestaurantReputationMySqlIntegrationTest {
     @Test
     void backfillsWithoutChangingRawStatisticsAndRepeatsSafely() {
         update(2, 18);
-        assertThat(score()).isEqualByComparingTo("4.0");
+        assertThat(score()).isEqualByComparingTo("4.15");
         assertThat(migration().migrate().migrationsExecuted).isZero();
         migration().validate();
         assertThat(jdbc.queryForObject("SELECT EXTRA FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='restaurant_review_statistics' AND column_name='reputation_score'", String.class))
@@ -84,11 +98,11 @@ class RestaurantReputationMySqlIntegrationTest {
     @Test
     void usesParticipantsInsteadOfReviewCountAndReplacesContributionsAtomically() {
         update(20, 180);
-        assertThat(score()).isEqualByComparingTo("4.40909091");
+        assertThat(score()).isEqualByComparingTo("4.43636364");
         jdbc.update("UPDATE restaurant_review_statistics SET review_count=review_count+1,taste_sum=taste_sum-2 WHERE restaurant_id=901");
-        assertThat(score()).isEqualByComparingTo("4.37727273");
+        assertThat(score()).isEqualByComparingTo("4.40454545");
         jdbc.update("UPDATE restaurant_review_statistics SET review_count=review_count+100 WHERE restaurant_id=901");
-        assertThat(score()).isEqualByComparingTo("4.37727273");
+        assertThat(score()).isEqualByComparingTo("4.40454545");
     }
 
     @Test
@@ -96,7 +110,7 @@ class RestaurantReputationMySqlIntegrationTest {
         update(0, 0);
         assertThat(score()).isNull();
         update(1, 0);
-        assertThat(score()).isEqualByComparingTo("2.33333333");
+        assertThat(score()).isEqualByComparingTo("2.53333333");
     }
 
     @Test
@@ -107,10 +121,10 @@ class RestaurantReputationMySqlIntegrationTest {
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(source));
         transaction.executeWithoutResult(status -> {
             update(20, 180);
-            assertThat(score()).isEqualByComparingTo("4.40909091");
+            assertThat(score()).isEqualByComparingTo("4.43636364");
             status.setRollbackOnly();
         });
-        assertThat(score()).isEqualByComparingTo("4.0");
+        assertThat(score()).isEqualByComparingTo("4.2");
     }
 
     private void update(int participants, int sum) {
