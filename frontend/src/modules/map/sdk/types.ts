@@ -13,7 +13,10 @@ export interface SDKMarker {
 export interface SDKMap {
   getCenter(): SDKLatLng
   getZoom(): number
-  lngLatToContainer(position: [number, number]): { getX(): number; getY(): number }
+  lngLatToContainer(position: [number, number]): {
+    getX(): number
+    getY(): number
+  }
   getBounds(): SDKBounds
   on(event: string, callback: () => void): void
   off(event: string, callback: () => void): void
@@ -22,9 +25,12 @@ export interface SDKMap {
   zoomIn(): void
   zoomOut(): void
   setZoomAndCenter(zoom: number, center: [number, number]): void
+  setBounds(bounds: SDKBounds, immediately?: boolean, padding?: number[]): void
   destroy(): void
 }
 export interface AMapSDK {
+  LngLat: new (longitude: number, latitude: number) => SDKLatLng
+  Bounds: new (southWest: SDKLatLng, northEast: SDKLatLng) => SDKBounds
   plugin(names: string[], callback: () => void): void
   PlaceSearch: new (options: {
     city: string

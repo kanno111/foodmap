@@ -4,6 +4,7 @@ import com.foodmap.restaurant.dto.RestaurantListQuery;
 import com.foodmap.restaurant.entity.RestaurantCategoryEntity;
 import com.foodmap.restaurant.entity.RestaurantEntity;
 import com.foodmap.restaurant.entity.RestaurantTagEntity;
+import com.foodmap.restaurant.vo.RestaurantMapBoundsVo;
 
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -26,6 +27,8 @@ public interface RestaurantCatalogMapper {
 
     /** 一个城市只返回一次，且至少有一家公开可见的商户。 */
     List<String> selectVisibleCities();
+
+    RestaurantMapBoundsVo selectCityMapBounds(@Param("cityName") String cityName);
 
     /** 公开详情只读未删除餐厅，缺失和已删除均返回 null。 */
     RestaurantEntity selectVisibleById(@Param("id") long id);

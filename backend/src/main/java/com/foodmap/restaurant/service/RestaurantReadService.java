@@ -11,6 +11,7 @@ import com.foodmap.restaurant.mapper.RestaurantCatalogMapper;
 import com.foodmap.restaurant.policy.RestaurantCityPolicy;
 import com.foodmap.restaurant.support.RestaurantIdentifiers;
 import com.foodmap.restaurant.vo.RestaurantCategoryVo;
+import com.foodmap.restaurant.vo.RestaurantMapBoundsVo;
 import com.foodmap.restaurant.vo.RestaurantMapPointVo;
 import com.foodmap.restaurant.vo.RestaurantMapPointsVo;
 import com.foodmap.restaurant.vo.RestaurantPageVo;
@@ -82,6 +83,15 @@ public class RestaurantReadService {
 
     public List<String> cities() {
         return mapper.selectVisibleCities().stream().filter(RestaurantCityPolicy::isCanonical).toList();
+    }
+
+    /** 切换导航城市时以公开店铺的确认坐标初始化视口。空城市或尚无定位时返回空。 */
+    public RestaurantMapBoundsVo cityMapBounds(String cityName) {
+        if (!RestaurantCityPolicy.isCanonical(cityName)) {
+            throw new BusinessException(RestaurantErrorCode.INVALID_INPUT, "城市必须为地级行政区或直辖市全称");
+        }
+        var bounds = mapper.selectCityMapBounds(cityName);
+        return bounds != null && bounds.getWest() != null ? bounds : null;
     }
 
     /** 数据库完成全局查询后只批量补充当前页标签，不进行页内筛选或重新排序。 */

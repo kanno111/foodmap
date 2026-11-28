@@ -49,6 +49,17 @@ export interface MapPoints {
   search?: { engine: 'ES' | 'MYSQL'; effectiveSort: string }
 }
 
+export async function fetchCityMapBounds(
+  cityName: string,
+  signal: AbortSignal,
+): Promise<MapBounds | null> {
+  const response = await httpClient.get<ApiResponse<MapBounds | null>>(
+    '/api/restaurant-cities/map-bounds',
+    { params: { cityName }, signal },
+  )
+  return response.data.data ?? null
+}
+
 /** 请求显式快照及取消信号；地图点位不携带列表分页，保留服务端上限及计数。 */
 export async function fetchMapPoints(
   filters: CatalogFilters,

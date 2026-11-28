@@ -17,8 +17,9 @@ const props = withDefaults(
     selected: string | null
     focus?: MapFocus | null
     initialCamera?: MapCamera | null
+    cityBounds?: MapBounds | null
   }>(),
-  { focus: null, initialCamera: null },
+  { focus: null, initialCamera: null, cityBounds: null },
 )
 const emit = defineEmits<{
   move: [bounds: MapBounds]
@@ -43,9 +44,16 @@ const userLocation = useUserLocation()
 const { locating, location, message: locationMessage } = storeToRefs(userLocation)
 const locate = userLocation.locate
 let myMarker: SDKMarker | undefined
-let lastLocated: number | undefined
+const defaultCenter: [number, number] = [104.02, 30.67]
+const overviewCenter: [number, number] = props.cityBounds
+  ? [
+      (props.cityBounds.west + props.cityBounds.east) / 2,
+      (props.cityBounds.south + props.cityBounds.north) / 2,
+    ]
+  : defaultCenter
 // 点选餐厅引起的程序定位只改变图面；直到用户主动操作地图，继续保留本轮查询范围。
 let preserveResults = Boolean(props.initialCamera)
+let awaitingOverview = Boolean(props.cityBounds && !props.initialCamera)
 /** 路由离开前直接读取SDK，动画尚未结束时也不把旧视角当成当前位置。 */
 function captureCamera(): MapCamera | null {
   if (!map || destroyed) return null
@@ -55,6 +63,30 @@ function captureCamera(): MapCamera | null {
 defineExpose({ captureCamera })
 function resumeViewport() {
   preserveResults = false
+}
+/** 总览使用所选城市的店铺范围。单店也保留街区尺度，避免自动缩放到最大。 */
+function showOverview() {
+  if (!map || !sdk) return
+  resumeViewport()
+  const area = props.cityBounds
+  if (!area) {
+    map.setZoomAndCenter(11, defaultCenter)
+    return
+  }
+  const [longitude, latitude] = overviewCenter
+  const halfWidth = Math.max((area.east - area.west) / 2, 0.025)
+  const halfHeight = Math.max((area.north - area.south) / 2, 0.025)
+  const sw = new sdk.LngLat(
+    Math.max(-180, longitude - halfWidth),
+    Math.max(-90, latitude - halfHeight),
+  )
+  const ne = new sdk.LngLat(
+    Math.min(180, longitude + halfWidth),
+    Math.min(90, latitude + halfHeight),
+  )
+  const mobile = globalThis.matchMedia?.('(max-width: 700px)').matches
+  const bottomPadding = mobile ? Math.min(164, (host.value?.clientHeight ?? 0) / 3) : 40
+  map.setBounds(new sdk.Bounds(sw, ne), true, [40, bottomPadding, 32, 32])
 }
 /** 普通聚合点逐级放大并按新范围查询；同坐标或最大缩放时提供可点选名单。 */
 function expandCluster(cluster: MarkerCluster) {
@@ -107,24 +139,26 @@ function userKeydown(event: globalThis.KeyboardEvent) {
     resumeViewport()
 }
 
-/** 本人位置单独管理，餐厅点位刷新不会清掉蓝点，也不会把蓝点当作餐厅。 */
-watch([location, () => props.points], ([position]) => {
+/** 已有定位只恢复蓝点；切换城市后只有新的主动定位会移动图面。 */
+function updateMyLocation(position: typeof location.value, recenter: boolean) {
   if (!map || !sdk || destroyed) return
   if (myMarker) map.remove([myMarker])
   myMarker = undefined
   if (!position) return
-  // 点位刷新时仅恢复蓝点，不反复拉回视野。
-  const shouldCenter = !lastLocated || lastLocated !== position.timestamp
-  lastLocated = position.timestamp
   myMarker = createMyLocationMarker(sdk, position.center)
   map.add([myMarker])
-  // 使用现有moveend/zoomend -> 防抖视口查询，继续只展示本站数据库里的餐厅。
-  if (shouldCenter) map.setZoomAndCenter(16, position.center)
+  if (recenter) {
+    resumeViewport()
+    map.setZoomAndCenter(16, position.center)
+  }
+}
+watch(location, (position) => {
+  updateMyLocation(position, true)
 })
 
 /** 读取SDK实际视口，经度在前；固定精度避免浮点微动引起相同区域反复查询。 */
 function moved() {
-  if (!map || destroyed) return
+  if (!map || destroyed || awaitingOverview) return
   const camera = captureCamera()
   if (camera) emit('view', camera)
   // 恢复与点选定位只改变图面；真实地图手势才重新确定候选范围。
@@ -187,7 +221,11 @@ function draw(selectionOnly = false) {
       button.setAttribute('aria-label', `${cluster.points.length}家已加载店铺，点击展开`)
       button.dataset.count = String(cluster.points.length)
       button.addEventListener('click', () => expandCluster(cluster))
-      return new sdk!.Marker({ position: cluster.center, content: button, anchor: 'center' })
+      return new sdk!.Marker({
+        position: cluster.center,
+        content: button,
+        anchor: 'center',
+      })
     }
     const point = cluster.points[0]!
     // 未评分用小圆点，详情仍通过名称访问；避免100个“待评”文本挤占地图。
@@ -226,7 +264,7 @@ async function start() {
     if (destroyed || ticket !== attempt || !host.value) return
     // 初始成都视野覆盖两个校区；回校区仍指既有清水河参考点，不暗改距离口径。
     map = new sdk.Map(host.value, {
-      center: props.initialCamera?.center ?? [104.02, 30.67],
+      center: props.initialCamera?.center ?? overviewCenter,
       zoom: props.initialCamera?.zoom ?? 11,
       zooms: [3, 20],
       viewMode: '2D',
@@ -235,6 +273,10 @@ async function start() {
     })
     map.on('complete', () => {
       if (ticket === attempt && !destroyed) {
+        if (awaitingOverview) {
+          awaitingOverview = false
+          showOverview()
+        }
         emit('ready')
         moved()
       }
@@ -244,6 +286,7 @@ async function start() {
     resize = new globalThis.ResizeObserver(() => moved())
     resize.observe(host.value)
     draw()
+    updateMyLocation(location.value, false)
     focusResult()
   } catch (reason) {
     if (!destroyed && ticket === attempt)
@@ -318,9 +361,7 @@ onUnmounted(() => {
     >
       <button type="button" aria-label="放大地图" @click="map?.zoomIn()">＋</button>
       <button type="button" aria-label="缩小地图" @click="map?.zoomOut()">−</button>
-      <button type="button" class="reset" @click="map?.setZoomAndCenter(11, [104.02, 30.67])">
-        ⌖<small>总览</small>
-      </button>
+      <button type="button" class="reset" @click="showOverview">⌖<small>总览</small></button>
     </MapControls>
   </div>
 </template>

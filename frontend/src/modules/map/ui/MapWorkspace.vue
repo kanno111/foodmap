@@ -9,10 +9,13 @@ import {
   onUnmounted,
   reactive,
   ref,
+  shallowRef,
   useId,
   watch,
 } from 'vue'
 import {
+  CatalogCityFilter,
+  DEFAULT_RESTAURANT_CITY,
   campusDistance,
   filterRestaurants,
   useRestaurantCatalog,
@@ -25,7 +28,7 @@ import { useMapSelection } from '../model/selection'
 import { useMapBrowsing } from '../model/browsing.store'
 import AMapCanvas from './AMapCanvas.vue'
 import { mapExamples, navigationUrl } from '../model/map'
-import type { MapCamera, MapFocus } from '../api/mapApi'
+import { fetchCityMapBounds, type MapBounds, type MapCamera, type MapFocus } from '../api/mapApi'
 import type { CatalogFilters } from '@/modules/restaurant'
 import MapIllustration from './MapIllustration.vue'
 import NearbyLocation from '@/modules/restaurant/ui/NearbyLocation.vue'
@@ -38,7 +41,8 @@ const props = withDefaults(defineProps<{ preview?: boolean }>(), {
 const catalog = useRestaurantCatalog()
 if (!props.preview) catalog.pause()
 const browsing = useMapBrowsing()
-const restored = props.preview ? null : browsing.snapshot
+const restored =
+  !props.preview && browsing.snapshot?.cityName === catalog.cityName ? browsing.snapshot : null
 if (restored) {
   // 首页也会改共享条件；回到地图时恢复自己的快照，并清掉快照未选择的可选条件。
   Object.assign(catalog.filters, {
@@ -77,6 +81,12 @@ function updateMobile() {
 const resultPanel = ref<globalThis.HTMLElement>()
 const canvas = ref<InstanceType<typeof AMapCanvas>>()
 const camera = ref<MapCamera | null>(restored?.camera ?? null)
+const initialCamera = shallowRef(restored?.viewport.bounds ? restored.camera : null)
+const cityBounds = shallowRef<MapBounds | null | undefined>(
+  catalog.cityName === DEFAULT_RESTAURANT_CITY ? null : (restored?.cityBounds ?? undefined),
+)
+const cityBoundsError = ref(false)
+let cityRequest: globalThis.AbortController | undefined
 const listScroll = ref(restored?.scrollTop ?? 0)
 let pendingScroll = Boolean(restored)
 let restoreResults = Boolean(restored)
@@ -104,10 +114,47 @@ watch(selectionPanel, (panel, _previous, onCleanup) => {
   observer.observe(panel)
   onCleanup(() => observer.disconnect())
 })
-const viewport = useViewport(filters, !props.preview, restored?.viewport)
+const mapFilters = computed(() => ({ ...filters, cityName: catalog.cityName }))
+const viewport = useViewport(mapFilters, !props.preview, restored?.viewport)
 const searching = computed(() => !props.preview && Boolean(filters.keyword.trim()))
 const focusTarget = ref<MapFocus | null>(null)
 let focusSequence = 0
+const cityWithoutPoints = computed(
+  () => catalog.cityName !== DEFAULT_RESTAURANT_CITY && cityBounds.value === null,
+)
+
+async function loadCityView(cityName: string) {
+  cityRequest?.abort()
+  cityBoundsError.value = false
+  viewport.reset()
+  selection.close()
+  focusTarget.value = null
+  initialCamera.value = null
+  camera.value = null
+  sheetSnap.value = 'collapsed'
+  if (cityName === DEFAULT_RESTAURANT_CITY) {
+    cityBounds.value = null
+    return
+  }
+  cityBounds.value = undefined
+  const request = new globalThis.AbortController()
+  cityRequest = request
+  try {
+    const bounds = await fetchCityMapBounds(cityName, request.signal)
+    if (!request.signal.aborted) cityBounds.value = bounds
+  } catch {
+    if (!request.signal.aborted) cityBoundsError.value = true
+  }
+}
+
+watch(
+  () => catalog.cityName,
+  (city, previous) => {
+    if (!props.preview && (previous !== undefined || cityBounds.value === undefined))
+      void loadCityView(city)
+  },
+  { immediate: true, flush: 'sync' },
+)
 const categories = computed(() =>
   props.preview
     ? ['火锅', '川菜', '小吃', '快餐', '烧烤'].map((name) => ({
@@ -164,6 +211,15 @@ const advancedCount = computed(
 )
 const loading = computed(() => !props.preview && viewport.loading.value)
 const error = computed(() => (props.preview ? null : viewport.error.value))
+const cityLoading = computed(() => !props.preview && cityBounds.value === undefined)
+const resultSummary = computed(() => {
+  if (props.preview) return `${restaurants.value.length} 家示例餐厅`
+  if (cityBoundsError.value) return '城市地图加载失败'
+  if (cityWithoutPoints.value) return '该城市暂无已定位的店铺'
+  if (loading.value || cityLoading.value) return '正在加载…'
+  if (!viewport.bounds.value) return '等待地图范围…'
+  return `区域内 ${viewport.total.value} 家 · 当前展示 ${restaurants.value.length} 家`
+})
 /** 范围或条件成功切换后重置卡片滚动，仍在集合内的选店保持有效。 */
 watch(restaurants, async (rows) => {
   const visible = (id: string) => rows.some((r) => r.id === id)
@@ -235,12 +291,15 @@ onBeforeUnmount(() => {
   if (!props.preview)
     browsing.remember({
       filters: { ...filters },
-      camera: canvas.value?.captureCamera() ?? camera.value,
+      cityName: catalog.cityName,
+      cityBounds: cityBounds.value ?? null,
+      camera: viewport.bounds.value ? (canvas.value?.captureCamera() ?? camera.value) : null,
       viewport: viewport.snapshot(),
       selectedId: selection.pinnedId.value,
       sheetSnap: sheetSnap.value,
       scrollTop: listScroll.value,
     })
+  cityRequest?.abort()
   leaving = true
 })
 onUnmounted(() => {
@@ -252,7 +311,10 @@ onUnmounted(() => {
 <template>
   <section
     class="map-workspace"
-    :class="{ 'is-preview': preview, 'sheet-full': mobile && sheetSnap === 'full' }"
+    :class="{
+      'is-preview': preview,
+      'sheet-full': mobile && sheetSnap === 'full',
+    }"
     :style="{
       '--map-selection-height': `${hasSelection ? selectionHeight : 0}px`,
       '--map-sheet-height': `${mobile ? sheetHeight : 0}px`,
@@ -266,16 +328,19 @@ onUnmounted(() => {
     </div>
     <div class="map-layout">
       <div class="map-search">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6" />
-          <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
-        <input
-          v-model="filters.keyword"
-          type="search"
-          maxlength="100"
-          aria-label="搜索餐厅、地址"
-        />
+        <CatalogCityFilter v-if="!preview" class="map-city-filter" />
+        <div class="map-keyword">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="1.6" />
+            <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <input
+            v-model="filters.keyword"
+            type="search"
+            maxlength="100"
+            aria-label="搜索餐厅、地址"
+          />
+        </div>
       </div>
       <div ref="filterArea" class="map-filter-area">
         <nav class="map-categories" aria-label="美食分类">
@@ -338,15 +403,7 @@ onUnmounted(() => {
             <h2>
               {{ searching ? '此区域的搜索结果' : '此区域的餐厅' }}
             </h2>
-            <span role="status">{{
-              loading
-                ? '正在加载…'
-                : preview
-                  ? `${restaurants.length} 家示例餐厅`
-                  : !viewport.bounds.value
-                    ? '等待地图范围…'
-                    : `区域内 ${viewport.total.value} 家 · 当前展示 ${restaurants.length} 家`
-            }}</span>
+            <span role="status">{{ resultSummary }}</span>
           </div>
           <p v-if="viewport.searchNotice.value && !loading" role="status">
             {{ viewport.searchNotice.value }}
@@ -362,7 +419,10 @@ onUnmounted(() => {
               :selected="restaurant.id === highlightedId"
               @select="selectRestaurant(restaurant.id)"
             />
-            <p v-if="!restaurants.length && !loading && !error" class="map-empty">
+            <p
+              v-if="!restaurants.length && !loading && !error && !cityLoading && !cityWithoutPoints"
+              class="map-empty"
+            >
               {{
                 searching
                   ? '当前地图范围内没有匹配的餐厅，可移动地图或调整关键词。'
@@ -373,7 +433,8 @@ onUnmounted(() => {
             </p>
           </div>
           <p v-if="!preview && viewport.truncated.value" class="map-data-note" role="status">
-            当前展示本区域符合条件的前 {{ restaurants.length }} 家，放大或移动地图可查找更多店铺。
+            当前展示本区域符合条件的前
+            {{ restaurants.length }} 家，放大或移动地图可查找更多店铺。
           </p>
           <p class="map-data-note">
             {{
@@ -411,9 +472,11 @@ onUnmounted(() => {
           @leave="selection.leave"
         />
         <AMapCanvas
-          v-else
+          v-else-if="cityBounds !== undefined && !cityWithoutPoints"
+          :key="catalog.cityName"
           ref="canvas"
-          :initial-camera="restored?.viewport.bounds ? restored.camera : null"
+          :initial-camera="initialCamera"
+          :city-bounds="cityBounds"
           :points="canvasPoints"
           :selected="highlightedId"
           :focus="focusTarget"
@@ -423,6 +486,12 @@ onUnmounted(() => {
           @hover="selection.hover"
           @leave="selection.leave"
         />
+        <p v-else-if="cityBoundsError" class="map-city-status" role="alert">
+          城市地图加载失败。<button @click="loadCityView(catalog.cityName)">重试</button>
+        </p>
+        <p v-else class="map-city-status" role="status">
+          {{ cityWithoutPoints ? '该城市暂无已定位的店铺。' : '正在加载城市地图…' }}
+        </p>
         <p v-if="!preview && loading" class="map-auto-status" role="status">
           {{ searching ? '正在搜索本站餐厅…' : '正在更新此区域…' }}
         </p>
@@ -452,7 +521,10 @@ onUnmounted(() => {
               <div class="map-selection-actions">
                 <AppLink
                   v-if="!preview"
-                  :to="{ path: `/restaurants/${selected.id}`, query: { from: 'map' } }"
+                  :to="{
+                    path: `/restaurants/${selected.id}`,
+                    query: { from: 'map' },
+                  }"
                   >查看详情</AppLink
                 ><button v-else disabled>查看详情</button
                 ><ResourceLink

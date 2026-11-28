@@ -5,6 +5,7 @@ import com.foodmap.restaurant.dto.RestaurantListQuery;
 import com.foodmap.restaurant.service.RestaurantReadService;
 import com.foodmap.restaurant.service.RestaurantQueryService;
 import com.foodmap.restaurant.vo.RestaurantCategoryVo;
+import com.foodmap.restaurant.vo.RestaurantMapBoundsVo;
 import com.foodmap.restaurant.vo.RestaurantPageVo;
 import com.foodmap.restaurant.vo.RestaurantVo;
 import com.foodmap.restaurant.vo.RestaurantMapPointsVo;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.NativeWebRequest;
 
@@ -51,6 +53,11 @@ public class RestaurantReadController {
     @GetMapping("/restaurant-cities")
     public ApiResponse<List<String>> cities() {
         return ApiResponse.ok(service.cities());
+    }
+
+    @GetMapping("/restaurant-cities/map-bounds")
+    public ApiResponse<RestaurantMapBoundsVo> cityMapBounds(@RequestParam String cityName) {
+        return ApiResponse.ok(service.cityMapBounds(cityName));
     }
 
     /** 非法类型和约束错误由统一校验处理器转换为400，不回显SQL或内部异常。 */

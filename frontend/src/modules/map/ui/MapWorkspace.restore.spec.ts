@@ -5,7 +5,9 @@ import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MapWorkspace from './MapWorkspace.vue'
 import {
+  fetchCityMapBounds,
   fetchMapPoints,
+  type MapBounds,
   type MapPoints,
   type MapCamera,
   type MapFocus,
@@ -13,23 +15,35 @@ import {
 } from '../api/mapApi'
 import { useMapBrowsing } from '../model/browsing.store'
 import { useRestaurantCatalog } from '@/modules/restaurant/model/catalog.store'
+import { fetchRestaurantCities } from '@/modules/restaurant/api/restaurantApi'
 import { mapExamples } from '../model/map'
 
 const fixture = vi.hoisted(() => ({
   bounds: { west: 104, east: 104.2, south: 30.6, north: 30.8 },
   camera: { center: [104.1, 30.7] as [number, number], zoom: 13 },
 }))
-vi.mock('../api/mapApi', () => ({ fetchMapPoints: vi.fn() }))
+vi.mock('../api/mapApi', () => ({
+  fetchMapPoints: vi.fn(),
+  fetchCityMapBounds: vi.fn(),
+}))
 vi.mock('@/modules/restaurant/api/restaurantApi', () => ({
   fetchRestaurants: vi.fn(),
   fetchRestaurantCategories: vi.fn(async () => []),
+  fetchRestaurantCities: vi.fn(),
 }))
 vi.mock('./AMapCanvas.vue', async () => {
   const { defineComponent, h, onMounted } = await import('vue')
   return {
     default: defineComponent({
       props: {
-        initialCamera: { type: Object as PropType<MapCamera | null>, default: null },
+        initialCamera: {
+          type: Object as PropType<MapCamera | null>,
+          default: null,
+        },
+        cityBounds: {
+          type: Object as PropType<MapBounds | null>,
+          default: null,
+        },
         points: { type: Array as PropType<MapPoint[]>, default: () => [] },
         selected: { type: String, default: null },
         focus: { type: Object as PropType<MapFocus | null>, default: null },
@@ -38,7 +52,7 @@ vi.mock('./AMapCanvas.vue', async () => {
       setup(props, { emit, expose }) {
         expose({ captureCamera: () => fixture.camera })
         onMounted(() => {
-          if (!props.initialCamera) emit('move', fixture.bounds)
+          if (!props.initialCamera) emit('move', props.cityBounds ?? fixture.bounds)
           emit('view', props.initialCamera ?? fixture.camera)
         })
         return () =>
@@ -96,13 +110,21 @@ describe('地图浏览现场恢复', () => {
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/map', component: { render: () => h(MapWorkspace, { key: 'live' }) } },
+        {
+          path: '/map',
+          component: { render: () => h(MapWorkspace, { key: 'live' }) },
+        },
         {
           path: '/previews/map',
-          component: { render: () => h(MapWorkspace, { key: 'preview', preview: true }) },
+          component: {
+            render: () => h(MapWorkspace, { key: 'preview', preview: true }),
+          },
         },
         { path: '/detail', component: { render: () => h('p', '详情') } },
-        { path: '/:pathMatch(.*)*', component: { render: () => h('p', '其他页面') } },
+        {
+          path: '/:pathMatch(.*)*',
+          component: { render: () => h('p', '其他页面') },
+        },
       ],
     })
     await router.push('/map')
@@ -212,5 +234,60 @@ describe('地图浏览现场恢复', () => {
     expect(useMapBrowsing(pinia).snapshot).toBe(saved)
     expect(fetchMapPoints).toHaveBeenCalledTimes(calls)
     expect(useMapBrowsing(createPinia()).snapshot).toBeNull()
+  })
+  it('复用城市名单，切换后只取新视口的店铺并保留关键词，返回继续使用该城市', async () => {
+    const chongqingBounds = {
+      west: 106.4,
+      east: 106.7,
+      south: 29.4,
+      north: 29.8,
+    }
+    vi.mocked(fetchRestaurantCities).mockResolvedValue(['成都市', '重庆市'])
+    vi.mocked(fetchCityMapBounds).mockResolvedValue(chongqingBounds)
+    const catalog = useRestaurantCatalog(pinia)
+    catalog.filters.keyword = '火锅'
+    await vi.advanceTimersByTimeAsync(300)
+    await flush()
+    expect(fetchMapPoints).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cityName: '成都市', keyword: '火锅' }),
+      fixture.bounds,
+      expect.anything(),
+    )
+    expect(fetchRestaurantCities).not.toHaveBeenCalled()
+    const toggle = host.querySelector<HTMLButtonElement>('.map-city-filter .city-trigger')!
+    toggle.click()
+    await flush()
+    const option = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.city-panel li button'),
+    ).find((button) => button.textContent?.trim() === '重庆')!
+    vi.mocked(fetchMapPoints).mockClear()
+    const newBatch = batch(1)
+    newBatch.records[0]!.name = '重庆火锅'
+    vi.mocked(fetchMapPoints).mockResolvedValue(newBatch)
+    option.click()
+    await flush()
+    expect(host.querySelector('.map-card-list')!.textContent).not.toContain('恢复店铺')
+    await vi.advanceTimersByTimeAsync(300)
+    await flush()
+    expect(fetchCityMapBounds).toHaveBeenCalledOnce()
+    expect(fetchMapPoints).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ cityName: '重庆市', keyword: '火锅' }),
+      chongqingBounds,
+      expect.anything(),
+    )
+    expect(host.querySelector('.map-card-list')!.textContent).toContain('重庆火锅')
+    await router.push('/detail')
+    await router.push('/map')
+    await flush()
+    expect(fetchCityMapBounds).toHaveBeenCalledOnce()
+    expect(fetchMapPoints).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cityName: '重庆市', keyword: '火锅' }),
+      chongqingBounds,
+      expect.anything(),
+    )
+    expect(catalog.cityName).toBe('重庆市')
+    host.querySelector<HTMLButtonElement>('.map-city-filter .city-trigger')!.click()
+    await flush()
+    expect(fetchRestaurantCities).toHaveBeenCalledOnce()
   })
 })

@@ -145,6 +145,7 @@ public class SecurityConfiguration {
                                                 HttpMethod.GET,
                                                 "/api/restaurant-categories",
                                                 "/api/restaurant-cities",
+                                                "/api/restaurant-cities/map-bounds",
                                                 "/api/restaurants",
                                                 "/api/restaurants/{id}",
                                                 "/api/restaurants/map-points")
