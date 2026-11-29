@@ -327,21 +327,22 @@ class RestaurantJointSubmissionApiIntegrationTest {
         assertNoPublication();
     }
 
-    @Test
-    void prefectureCityIsStoredFromProposalAndSurvivesApprovalReplay() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"成都市", "济源市", "草湖市"})
+    void cityIsStoredFromProposalAndSurvivesApprovalReplay(String city) throws Exception {
         var input = shop();
-        input.put("name", "都江堰分店");
+        input.put("name", "测试分店");
         input.put("cityName", "都江堰市");
         submit(input).andExpect(status().isBadRequest());
 
-        input.put("cityName", "　成都市 ");
+        input.put("cityName", "　" + city + " ");
         String id = data(submit(input).andExpect(status().isCreated()).andReturn()).path("id").asString();
         call(get("/api/me/restaurant-requests/" + id), owner, null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.proposed.cityName").value("成都市"));
+                .andExpect(jsonPath("$.data.proposed.cityName").value(city));
         call(get("/api/admin/restaurant-requests/" + id), admin, null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.proposed.cityName").value("成都市"));
+                .andExpect(jsonPath("$.data.proposed.cityName").value(city));
 
         var oldReviewer = approval(input);
         oldReviewer.remove("cityName");
@@ -350,9 +351,9 @@ class RestaurantJointSubmissionApiIntegrationTest {
         approve(id, moved).andExpect(status().isBadRequest());
         var published = data(approve(id, oldReviewer).andExpect(status().isOk()).andReturn());
         assertThat(jdbc.queryForObject("SELECT city_name FROM restaurants WHERE id = ?", String.class,
-                published.path("restaurantId").asString())).isEqualTo("成都市");
+                published.path("restaurantId").asString())).isEqualTo(city);
         call(get("/api/admin/restaurant-requests/" + id), admin, null)
-                .andExpect(jsonPath("$.data.approved.cityName").value("成都市"));
+                .andExpect(jsonPath("$.data.approved.cityName").value(city));
         approve(id, oldReviewer).andExpect(status().isOk()).andExpect(jsonPath("$.data.replayed").value(true));
     }
 

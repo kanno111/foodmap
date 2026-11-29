@@ -13,6 +13,7 @@ FILES = {
     "amap-proxy.js": (
         "eea5614ac67ebba7acb46369ea7344beaa24aa22f265177e1d5ce6317362c34f",
         "2290b7db2e8dc82263e5b9093f4469bc9eb9c956ba12cd5f3464615ebf784eb6",
+        "9a2b6e9dd55714566cbecbccb9e0d5feb5b7b765c4f96f2c832b642997900c2e",
     ),
     "amap-proxy-common.conf": (
         "429e0d3f5bf94e73ecceb49b3f20aba819ddc3b5b52dac9570b7c07c1aafeeb9",

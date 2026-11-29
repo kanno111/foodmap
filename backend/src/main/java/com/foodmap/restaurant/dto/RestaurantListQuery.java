@@ -32,7 +32,7 @@ public class RestaurantListQuery {
     @Size(max = 32, message = "城市名称最多32个字符")
     private String cityName;
 
-    @AssertTrue(message = "请选择有效的地级行政区或直辖市")
+    @AssertTrue(message = "请选择支持的城市或行政区")
     public boolean isCityNameValid() {
         return cityName == null || cityName.isEmpty() || RestaurantCityPolicy.isCanonical(cityName);
     }

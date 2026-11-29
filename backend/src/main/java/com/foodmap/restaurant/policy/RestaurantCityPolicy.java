@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** 使用与网页选项相同的区划全称，避免别名和县级市进入正式城市字段。 */
+/** 使用与网页选项相同的区划全称，省直辖县级市单独归属，普通区县归其上级城市。 */
 public final class RestaurantCityPolicy {
     private static final Set<String> NAMES = loadNames();
 

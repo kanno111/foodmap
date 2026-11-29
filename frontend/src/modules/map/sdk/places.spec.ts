@@ -77,6 +77,9 @@ describe('高德地点搜索适配', () => {
     ['510100', '成都市', { cityname: '成都市', adname: '都江堰市' }, '500103'],
     ['500000', '重庆市', { pname: '重庆市' }, '510107'],
     ['510100', '成都市', { adcode: '510181', cityname: '成都市' }, '500103'],
+    ['419001', '济源市', { cityname: '省直辖县级行政区划', adname: '济源市' }, '410882'],
+    ['429004', '仙桃市', { adcode: '429004', adname: '仙桃市' }, '429005'],
+    ['659013', '草湖市', { cityname: '草湖市', adname: [] }, '659003'],
   ] as const)(
     '限定城市 %s，不采用外地或无法验证归属的门店',
     async (adcode, name, local, outside) => {
@@ -89,8 +92,8 @@ describe('高德地点搜索适配', () => {
           count: '3',
           pois: [
             { ...raw, ...local },
-            { ...raw, id: 'outside', adcode: outside },
-            { ...raw, id: 'unknown' },
+            { ...raw, id: 'outside', adcode: outside, adname: name },
+            { ...raw, id: 'unknown', cityname: '北京市', adname: '西城区' },
           ],
         }),
       })

@@ -4,6 +4,7 @@ import https from 'node:https'
 import type { ViteDevServer } from 'vite'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { amapProxy } from '../../../../config/amapProxy'
+import cityRows from '../model/submissionCities.json'
 
 vi.mock('node:https', () => ({ default: { get: vi.fn() } }))
 
@@ -29,6 +30,26 @@ describe('高德安全代理', () => {
     expect(target.searchParams.has('CITYLIMIT')).toBe(false)
     expect(target.searchParams.getAll('s')).toEqual(['rsv3'])
     expect(target.searchParams.has('S')).toBe(false)
+  })
+  it('按所选区划码转发全部省直辖县级市，继续拒绝其余县级区划', () => {
+    const countyCities = cityRows
+      .map(([adcode]) => adcode)
+      .filter((code) => code && !code.endsWith('00'))
+    expect(countyCities).toHaveLength(22)
+    vi.mocked(https.get).mockImplementation(() => new PassThrough() as never)
+
+    for (const adcode of countyCities) {
+      proxy(`/v3/place/text?keywords=eat&city=${adcode}&citylimit=true`)
+    }
+    expect(
+      vi.mocked(https.get).mock.calls.map(([target]) => (target as URL).searchParams.get('city')),
+    ).toEqual(countyCities)
+    for (const adcode of ['429021', '469021', '659014']) {
+      expect(proxy(`/v3/place/text?keywords=eat&city=${adcode}&citylimit=true`).statusCode).toBe(
+        400,
+      )
+    }
+    expect(https.get).toHaveBeenCalledTimes(countyCities.length)
   })
   function proxy(url: string, method = 'GET', secret = 'server-only-secret') {
     let handler!: (req: IncomingMessage, res: ServerResponse) => void

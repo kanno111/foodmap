@@ -1,4 +1,7 @@
 /* Nginx njs入口。仅固定高德路径；不输出带安全密钥的URL或客户端坐标。 */
+// 与开发代理使用同一范围。额外放行的县级码仅限省或自治区直辖的县级市。
+var searchCityCode = /^(?:110000|120000|310000|500000|[1-9]\d(?:0[1-9]|[1-9]\d)00|419001|42900[456]|46900[12567]|6590(?:0[1-9]|1[0-3]))$/;
+
 function fail(r, status, code) {
     r.headersOut['Content-Type'] = 'application/json';
     r.headersOut['Cache-Control'] = 'no-store';
@@ -94,7 +97,7 @@ function handle(r) {
             var city = first(pairs, 'city');
             var cityLimited = first(pairs, 'citylimit') === 'true';
             if (!keyword || keyword.length > 100 || !/^(?:[1-9]\d?|100)$/.test(page)
-                    || (cityLimited && !/^(?:110000|120000|310000|500000|[1-9]\d(?:0[1-9]|[1-9]\d)00)$/.test(city))) {
+                    || (cityLimited && !searchCityCode.test(city))) {
                 fail(r, 400, 'MAP_SEARCH_INVALID_QUERY');
                 return;
             }

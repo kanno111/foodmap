@@ -79,6 +79,29 @@ process.stdout.write(JSON.stringify(results));
             self.assertEqual(result["status"], 400)
             self.assertNotIn("target", result)
 
+    def test_supported_county_cities_match_the_picker_and_backend(self):
+        from urllib.parse import parse_qs
+
+        root = SCRIPT.parents[2]
+        picker = root / "frontend/src/modules/map/model/submissionCities.json"
+        whitelist = root / "backend/src/main/resources/restaurant/prefecture-city-names.txt"
+        cities = json.loads(picker.read_text(encoding="utf-8"))
+        self.assertEqual({name for _, name, _ in cities}, set(whitelist.read_text(encoding="utf-8").splitlines()))
+        county_codes = [code for code, _, _ in cities if not code.endswith("00")]
+        self.assertEqual(len(county_codes), 22)
+        rejected = ("429021", "469021", "659014")
+        responses = self.run_requests([
+            {"args": f"keywords=test&city={code}&citylimit=true"}
+            for code in [*county_codes, *rejected]
+        ])
+        for code, response in zip(county_codes, responses):
+            self.assertEqual(response["target"], "@foodmap_amap_rest")
+            query = parse_qs(response["query"])
+            self.assertEqual(query["city"], [code])
+            self.assertEqual(query["citylimit"], ["true"])
+        for response in responses[len(county_codes):]:
+            self.assertEqual(response["status"], 400)
+
     def test_forbidden_paths_methods_and_encoded_path_delimiters_never_redirect(self):
         requests = [
             {"path": "/_AMapService/v3/place/around"},

@@ -1,6 +1,9 @@
 import https from 'node:https'
 import type { Plugin } from 'vite'
 
+const searchCityCode =
+  /^(?:110000|120000|310000|500000|[1-9]\d(?:0[1-9]|[1-9]\d)00|419001|42900[456]|46900[12567]|6590(?:0[1-9]|1[0-3]))$/
+
 /** 仅开发服务器使用的高德安全代理。固定上游/地图路径/Key，不接受任意URL；安全密钥永不返回浏览器。 */
 export function amapProxy(env: Record<string, string>): Plugin {
   return {
@@ -43,9 +46,7 @@ export function amapProxy(env: Record<string, string>): Plugin {
             !keyword ||
             keyword.length > 100 ||
             !/^(?:[1-9]\d?|100)$/.test(page) ||
-            (cityLimited &&
-              (city.length !== 6 ||
-                !/^(?:110000|120000|310000|500000|[1-9]\d(?:0[1-9]|[1-9]\d)00)$/.test(city)))
+            (cityLimited && (city.length !== 6 || !searchCityCode.test(city)))
           ) {
             fail(400, 'MAP_SEARCH_INVALID_QUERY')
             return

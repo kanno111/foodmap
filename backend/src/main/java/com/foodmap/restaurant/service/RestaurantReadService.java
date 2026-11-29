@@ -88,7 +88,7 @@ public class RestaurantReadService {
     /** 切换导航城市时以公开店铺的确认坐标初始化视口。空城市或尚无定位时返回空。 */
     public RestaurantMapBoundsVo cityMapBounds(String cityName) {
         if (!RestaurantCityPolicy.isCanonical(cityName)) {
-            throw new BusinessException(RestaurantErrorCode.INVALID_INPUT, "城市必须为地级行政区或直辖市全称");
+            throw new BusinessException(RestaurantErrorCode.INVALID_INPUT, "请使用支持的城市或行政区全称");
         }
         var bounds = mapper.selectCityMapBounds(cityName);
         return bounds != null && bounds.getWest() != null ? bounds : null;

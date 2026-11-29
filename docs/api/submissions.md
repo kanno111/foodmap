@@ -55,7 +55,7 @@
 | `restaurantType` | REGULAR/CANTEEN，默认REGULAR |
 | `priceKind` / `pricePerPerson` | 默认UNKNOWN/null；EXACT或ESTIMATE时为1–5000的整数元，UNKNOWN必须null |
 | `address` | 最多80码点，空白转null |
-| `cityName` | 地级行政区或直辖市的标准全称。Web 新店表单选店后自动填入，服务端兼容旧客户端省略。都江堰的门店使用 `成都市` |
+| `cityName` | 地级行政区、直辖市或已支持的省级直辖县级市的标准全称。Web 新店表单选店后自动填入，服务端兼容旧客户端省略。济源的门店使用 `济源市`，都江堰的门店使用 `成都市` |
 | `latitude` / `longitude` | 必填GCJ-02，纬度3–54、经度73–136，最多6位有效小数 |
 | `locationConfirmed` | 必须true |
 | `supportsDineIn` / `supportsDelivery` | true/false/null，null表示未知 |

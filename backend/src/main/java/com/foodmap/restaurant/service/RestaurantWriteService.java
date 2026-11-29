@@ -213,7 +213,7 @@ public class RestaurantWriteService {
         if (request.getCityName() != null) {
             String cityName = text(request.getCityName(), 32, false);
             if (!RestaurantCityPolicy.isCanonical(cityName)) {
-                invalid("请选择有效的地级行政区或直辖市");
+                invalid("请选择支持的城市或行政区");
             }
             row.setCityName(cityName);
         }

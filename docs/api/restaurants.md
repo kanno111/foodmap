@@ -83,7 +83,7 @@
 | 参数 | 默认值 | 规则 |
 | --- | --- | --- |
 | `keyword` | 空 | 最长100字符；ES多字跨名称/分类/标签/地址AND分词匹配，单个汉字查四字段单字索引；SQL降级使用原有包含匹配；输入不作为查询语法 |
-| `cityName` | 无 | 地级行政区或直辖市的标准全称，例如 `成都市`。精确筛选，空或省略不限，非法名称返回400 |
+| `cityName` | 无 | 地级行政区、直辖市或已支持的省级直辖县级市的标准全称，例如 `成都市`、`济源市`。精确筛选，空或省略不限，非法名称返回400 |
 | `category` | 空 | 大写分类编码；空表示不限 |
 | `restaurantType` | 空 | REGULAR普通餐厅 / CANTEEN食堂；空或省略不限，大小写严格匹配 |
 | `diningMode` | 空 | dineIn支持堂食 / delivery支持外卖；空或省略不限，只匹配明确true，false及null不命中 |
@@ -164,7 +164,7 @@
 
 `GET /api/restaurants/{id}`成功200，data为上述单条餐厅；不存在/已删除404 `RESTAURANT_NOT_FOUND`，停业可读。详情没有用户查询原点，distanceKm为null。
 
-`GET /api/restaurant-cities/map-bounds`要求 `cityName` 为受支持的地级行政区或直辖市全称。返回该城市公开店铺已确认的 GCJ-02 坐标范围 `{west,east,south,north}`，没有已确认的点位时返回 `data: null`。同一坐标可产生相等的边界，前端会保留最小总览范围。
+`GET /api/restaurant-cities/map-bounds`要求 `cityName` 为受支持的地级行政区、直辖市或省级直辖县级市全称。返回该城市公开店铺已确认的 GCJ-02 坐标范围 `{west,east,south,north}`，没有已确认的点位时返回 `data: null`。同一坐标可产生相等的边界，前端会保留最小总览范围。
 
 `GET /api/restaurants/map-points`允许匿名读取，必须提供四个视口边界，其他筛选及排序与目录相同；关键词也在视口内匹配。page/pageSize不改变候选集合，固定最多100家。data为`{points,records,matchedCount,returnedCount,limit:100,truncated,search}`：points包含id/name/latitude/longitude/score/reputationScore/pricePerPerson/businessStatus；records使用上述公开餐厅结构，包含标签、距离及正式封面，和points逐项同ID、同顺序，两者长度均为returnedCount。无结果时两数组为空。matchedCount为完整符合条件数量，truncated表示未全部返回；恰好100家且无更多结果时为false。前端明确显示完整数量和当前展示数量，不把截断集合称为全部。
 
@@ -247,7 +247,7 @@
 
 管理员直接新建／编辑无需位置确认勾选，`locationConfirmed`可省略、null或false；仍要求经纬度完整、范围合法且最多6位小数。普通用户投稿及审核输入保持原位置确认规则。
 
-`cityName`为地级行政区或直辖市的标准全称。新版网页直接新建时选店自动填入，旧客户端可省略。更新省略城市且坐标一致时保留已有城市，位置变化且省略城市时归属为待确认。
+`cityName`为地级行政区、直辖市或已支持的省级直辖县级市的标准全称。新版网页直接新建时选店自动填入，旧客户端可省略。更新省略城市且坐标一致时保留已有城市，位置变化且省略城市时归属为待确认。
 
 兼容旧客户端：restaurantType省略或null且两个用餐方式均为null/省略时，新建为普通餐厅/用餐方式未知，更新保持已有这三个字段；省略类型却提交非null用餐方式返回400。非法类型400；未知、身份和申请UUID字段仍不接受。不改变用户投稿和审核的独立DTO及历史幂等摘要。
 

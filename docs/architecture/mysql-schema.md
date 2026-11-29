@@ -244,7 +244,7 @@ restaurant模块拥有餐厅资料、分类、标签、审核申请、相册与�
 | `price_per_person` | `smallint unsigned` | 是 | 整数元人均，未知为NULL，不使用0代替 |
 | `price_kind` | `varchar(16)` | 否 | UNKNOWN未知、EXACT填报金额、ESTIMATE估值；填报不代表已核实；默认UNKNOWN |
 | `address` | `varchar(80)` | 是 | 真实地址，未知为NULL |
-| `city_name` | `varchar(32)` | 是 | V60 新增。地级行政区或直辖市的标准全称，例如成都市。历史或未确认的记录保持NULL |
+| `city_name` | `varchar(32)` | 是 | V60 新增。地级行政区、直辖市或已支持的省级直辖县级市的标准全称，例如成都市、济源市。历史或未确认的记录保持NULL |
 | `latitude` | `decimal(8,6)` | 是 | GCJ-02纬度 |
 | `longitude` | `decimal(9,6)` | 是 | GCJ-02经度 |
 | `needs_location` | `tinyint(1)` | 否 | 是否待定位，须与坐标空值一致；默认1 |

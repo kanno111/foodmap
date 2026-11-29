@@ -71,7 +71,7 @@ describe('高德商户位置选择', () => {
     cityInput.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
     expect(host.querySelector('button[aria-pressed]')).toBeNull()
-    cityInput.value = '杭州'
+    cityInput.value = '济源'
     cityInput.dispatchEvent(new Event('input', { bubbles: true }))
     await settle()
     host.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click()
@@ -86,11 +86,11 @@ describe('高德商户位置选择', () => {
       1,
       expect.any(AbortSignal),
       expect.objectContaining({
-        adcode: '330100',
-        name: '杭州市',
+        adcode: '419001',
+        name: '济源市',
       }),
     )
-    expect(host.textContent).toContain('在杭州市没有找到门店')
+    expect(host.textContent).toContain('在济源市没有找到门店')
   })
   it('挂载不搜索，选择后只回传目标门店；Enter不会提交外层表单', async () => {
     expect(searchAMapPlaces).not.toHaveBeenCalled()
