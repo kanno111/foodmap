@@ -6,6 +6,7 @@ export { default as RestaurantCorrection } from './ui/RestaurantCorrection.vue'
 export { ratingDimensions } from './model/catalog.logic'
 export { DEFAULT_RESTAURANT_CITY, useRestaurantCatalog } from './model/catalog.store'
 export { default as CatalogCityFilter } from './ui/CatalogCityFilter.vue'
+export { default as RestaurantCityFilter } from './ui/RestaurantCityFilter.vue'
 export { campusDistance, filterRestaurants } from './model/catalog.logic'
 export { default as MapRestaurantCard } from './ui/MapRestaurantCard.vue'
 export {

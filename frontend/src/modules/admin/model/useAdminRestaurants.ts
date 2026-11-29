@@ -28,14 +28,15 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
   })
   const items = ref<RestaurantReadModel[]>([]),
     categories = ref<RestaurantCategory[]>([]),
-    cities = ref<string[]>([])
+    cities = ref<string[] | null>(null)
   const total = ref(0),
     totalPages = ref(0),
     loading = ref(false),
     error = ref('')
   const categoryError = ref(''),
-    citiesError = ref(''),
     notice = ref('')
+  const citiesLoading = ref(false),
+    citiesError = ref(false)
   const busy = ref(false)
   const sessionChanged = ref(false)
   const token = getAccessToken()
@@ -96,12 +97,16 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
   }
 
   async function loadCities() {
-    citiesError.value = ''
+    if (citiesLoading.value || !validSession()) return
+    citiesLoading.value = true
+    citiesError.value = false
     try {
       const result = await fetchRestaurantCities()
       if (validSession()) cities.value = result
-    } catch (reason) {
-      if (validSession()) citiesError.value = toErrorMessage(reason)
+    } catch {
+      if (validSession()) citiesError.value = true
+    } finally {
+      citiesLoading.value = false
     }
   }
 
@@ -171,6 +176,7 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
     loading,
     error,
     categoryError,
+    citiesLoading,
     citiesError,
     notice,
     busy,

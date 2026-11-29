@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AppLink from '@/shared/ui/AppLink.vue'
 import { computed, ref, watch } from 'vue'
+import { RestaurantCityFilter } from '@/modules/restaurant'
 import RestaurantDeleteDialog from '@/modules/restaurant/ui/RestaurantDeleteDialog.vue'
 import type { RestaurantManagement } from '@/modules/restaurant/api/restaurantApi'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
@@ -34,6 +35,7 @@ const {
   loading,
   error,
   categoryError,
+  citiesLoading,
   citiesError,
   notice,
   busy,
@@ -61,6 +63,11 @@ function clearSearch() {
   search()
 }
 
+function filterCity(value: string) {
+  cityName.value = value
+  search()
+}
+
 // 写入结果确认前留在当前页面，避免导航销毁状态后误以为操作未提交。
 onBeforeRouteLeave(() => !busy.value)
 onBeforeRouteUpdate(() => !busy.value)
@@ -85,6 +92,17 @@ onBeforeRouteUpdate(() => !busy.value)
             {{ notice || `店铺资料已保存，ID：${route.query.saved}` }}
           </p>
           <form class="toolbar" @submit.prevent="search">
+            <RestaurantCityFilter
+              :model-value="cityName"
+              class="city-filter"
+              :cities="cities"
+              :loading="citiesLoading"
+              :error="citiesError"
+              all-label="全部地区"
+              :disabled="busy"
+              @update:model-value="filterCity"
+              @load="loadCities"
+            />
             <div class="search-field">
               <input
                 v-model="keyword"
@@ -116,16 +134,6 @@ onBeforeRouteUpdate(() => !busy.value)
                 </svg>
               </button>
             </div>
-            <select
-              v-model="cityName"
-              class="city-filter"
-              aria-label="筛选地区"
-              :disabled="busy"
-              @change="search"
-            >
-              <option value="">全部地区</option>
-              <option v-for="city in cities" :key="city" :value="city">{{ city }}</option>
-            </select>
             <select v-model="category" class="desktop-only" aria-label="美食分类" :disabled="busy">
               <option value="">全部美食</option>
               <option v-for="item in categories" :key="item.code" :value="item.code">
@@ -140,9 +148,6 @@ onBeforeRouteUpdate(() => !busy.value)
           <p v-if="categoryError" class="alert" role="alert">
             分类加载失败：{{ categoryError }}
             <button @click="loadCategories">重试</button>
-          </p>
-          <p v-if="citiesError" class="alert" role="alert">
-            地区加载失败：{{ citiesError }} <button @click="loadCities">重试</button>
           </p>
           <div class="list-summary">
             <span class="desktop-only">{{ loading ? '正在加载…' : `共 ${total} 家公开店铺` }}</span>
@@ -445,6 +450,9 @@ input {
 .toolbar input {
   min-width: 180px;
 }
+.city-filter {
+  --catalog-search-height: 48px;
+}
 .list-summary {
   display: flex;
   justify-content: space-between;
@@ -638,10 +646,8 @@ select:focus-visible {
     background: var(--admin-surface);
   }
   .city-filter {
-    width: 34%;
-    max-width: 128px;
-    padding: 0 8px;
-    font-size: 13px;
+    --catalog-search-height: 45px;
+    --city-filter-mobile-max-width: 112px;
   }
   .toolbar input {
     width: 0;
