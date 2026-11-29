@@ -31,37 +31,32 @@ describe('独立选店会话', () => {
     vi.resetAllMocks()
     setActivePinia(createPinia())
   })
-  it('不预选、不把未填写当不限；缺少用户位置不能抽取', async () => {
+  it('限制距离需要出发位置，选择我的位置需要定位', async () => {
     const store = useRestaurantPicker()
-    expect(store.complete).toBe(false)
+    store.draft.distanceMeters = 1000
+    expect(store.needsOrigin).toBe(true)
     await store.start()
+    expect(store.error).toContain('出发位置')
     expect(fetchPickerCandidates).not.toHaveBeenCalled()
-    Object.assign(store.draft, {
-      range: 'USER',
-      distanceMeters: 1000,
-      budget: 'ANY',
-      minRating: 'ANY',
-      category: 'ANY',
-      diningMode: 'ANY',
-    })
-    expect(store.complete).toBe(true)
+    store.draft.range = 'USER'
+    expect(store.needsOrigin).toBe(false)
     await store.start()
     expect(store.error).toContain('定位')
     expect(fetchPickerCandidates).not.toHaveBeenCalled()
   })
-  it('其余五项选齐仍需主动选择评分，不限也计为有效条件', async () => {
-    const store = ready()
-    store.draft.minRating = ''
-    expect(store.completedCount).toBe(5)
-    expect(store.complete).toBe(false)
-    await store.start()
-    expect(fetchPickerCandidates).not.toHaveBeenCalled()
-    store.draft.minRating = 'ANY'
-    expect(store.completedCount).toBe(6)
-    expect(store.complete).toBe(true)
+  it('可以只指定评分，其余字段按不限提交', async () => {
+    const store = useRestaurantPicker()
+    store.draft.minRating = '3.5'
     vi.mocked(fetchPickerCandidates).mockResolvedValueOnce(batch([]))
     await store.start()
-    expect(store.confirmed?.minRating).toBe('ANY')
+    expect(store.confirmed).toEqual({
+      range: 'ANY',
+      distanceMeters: null,
+      budget: 'ANY',
+      minRating: '3.5',
+      category: 'ANY',
+      diningMode: 'ANY',
+    })
   })
   it('预取后复核，本轮排除包含预取ID；回看不消耗新候选', async () => {
     const store = ready()
@@ -125,7 +120,7 @@ describe('独立选店会话', () => {
     expect(store.unavailable).toBe(true)
     expect(store.history).toHaveLength(2)
   })
-  it('改条件保留草稿，取消恢复原条件，确认清除历史；关闭全部清空', async () => {
+  it('改条件保留草稿，取消恢复原条件，确认清除历史；关闭后恢复不限', async () => {
     const store = ready()
     vi.mocked(fetchPickerCandidates).mockResolvedValue(batch([record('1')]))
     await store.start()
@@ -150,7 +145,14 @@ describe('独立选店会话', () => {
       expect.any(AbortSignal),
     )
     store.reset()
-    expect(store.completedCount).toBe(0)
+    expect(store.draft).toEqual({
+      range: 'ANY',
+      distanceMeters: 0,
+      budget: 'ANY',
+      minRating: 'ANY',
+      category: 'ANY',
+      diningMode: 'ANY',
+    })
     expect(store.history).toEqual([])
     expect(store.confirmed).toBeNull()
   })

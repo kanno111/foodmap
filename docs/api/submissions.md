@@ -446,11 +446,11 @@ id为无前导零、未溢出的正Long字符串申请ID，position严格为0–
 
 **响应**
 
-按`createdAt,id`升序，最早提交优先。成功200，`data`示例：
+待审核按 `createdAt,id` 升序，最早提交优先。已通过和已驳回按 `reviewedAt,id` 降序，最新审核优先。历史记录缺审核时间时按其提交时间排序。成功200，`data`示例：
 
 ```json
 {
-  "records":[{"id":"51","requestType":"UPDATE","status":"PENDING","name":"商户名称","restaurantId":"101","previousRequestId":"48","submittedBy":"22","submitterName":"同学甲","createdAt":"2026-11-03T06:00:00Z","photoCount":1}],
+  "records":[{"id":"51","requestType":"UPDATE","status":"PENDING","name":"商户名称","restaurantId":"101","previousRequestId":"48","submittedBy":"22","submitterName":"同学甲","createdAt":"2026-11-03T06:00:00Z","reviewedAt":null,"photoCount":1}],
   "total":1,"totalPages":1,"page":1,"pageSize":20,
   "counts":{"PENDING":1,"APPROVED":0,"REJECTED":0}
 }

@@ -8,7 +8,12 @@ export { DEFAULT_RESTAURANT_CITY, useRestaurantCatalog } from './model/catalog.s
 export { default as CatalogCityFilter } from './ui/CatalogCityFilter.vue'
 export { campusDistance, filterRestaurants } from './model/catalog.logic'
 export { default as MapRestaurantCard } from './ui/MapRestaurantCard.vue'
-export { fetchRestaurants, fetchRestaurant, fetchRestaurantCategories } from './api/restaurantApi'
+export {
+  fetchRestaurants,
+  fetchRestaurant,
+  fetchRestaurantCategories,
+  fetchRestaurantCities,
+} from './api/restaurantApi'
 export type { RestaurantResponse } from './api/restaurantApi'
 export { fetchRestaurantManagement, deleteRestaurant } from './api/restaurantApi'
 export type { RestaurantManagement, RestaurantCategory } from './api/restaurantApi'

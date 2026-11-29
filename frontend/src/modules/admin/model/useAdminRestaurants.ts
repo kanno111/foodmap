@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import {
   fetchRestaurants,
   fetchRestaurantCategories,
+  fetchRestaurantCities,
   type RestaurantReadModel,
   type RestaurantCategory,
 } from '@/modules/restaurant'
@@ -12,24 +13,28 @@ import { toErrorMessage } from '@/shared/lib/toErrorMessage'
 export function useAdminRestaurants(enabled: Ref<boolean>) {
   const keyword = ref(''),
     category = ref(''),
+    cityName = ref(''),
     page = ref(1)
   const pageSize = ref(20),
     jumpPage = ref('')
   // 查询按钮应用筛选草稿，翻页不意外使用尚未提交的新条件。
   const appliedKeyword = ref(''),
-    appliedCategory = ref('')
+    appliedCategory = ref(''),
+    appliedCityName = ref('')
   const pageNumbers = computed(() => {
     const last = Math.max(1, totalPages.value)
     const start = Math.max(1, Math.min(page.value - 2, last - 4))
     return Array.from({ length: Math.min(5, last) }, (_, i) => start + i)
   })
   const items = ref<RestaurantReadModel[]>([]),
-    categories = ref<RestaurantCategory[]>([])
+    categories = ref<RestaurantCategory[]>([]),
+    cities = ref<string[]>([])
   const total = ref(0),
     totalPages = ref(0),
     loading = ref(false),
     error = ref('')
   const categoryError = ref(''),
+    citiesError = ref(''),
     notice = ref('')
   const busy = ref(false)
   const sessionChanged = ref(false)
@@ -54,6 +59,7 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
         {
           keyword: appliedKeyword.value,
           category: appliedCategory.value,
+          cityName: appliedCityName.value || undefined,
           sort: 'score',
           hideClosed: false,
           maxPrice: null,
@@ -89,9 +95,20 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
     }
   }
 
+  async function loadCities() {
+    citiesError.value = ''
+    try {
+      const result = await fetchRestaurantCities()
+      if (validSession()) cities.value = result
+    } catch (reason) {
+      if (validSession()) citiesError.value = toErrorMessage(reason)
+    }
+  }
+
   function search() {
     appliedKeyword.value = keyword.value.trim()
     appliedCategory.value = category.value
+    appliedCityName.value = cityName.value
     if (page.value !== 1) page.value = 1
     else void reload()
   }
@@ -116,6 +133,7 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
       if (value) {
         void reload()
         void loadCategories()
+        void loadCities()
       } else {
         revision++
         controller?.abort()
@@ -139,6 +157,7 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
   return {
     keyword,
     category,
+    cityName,
     page,
     pageSize,
     pageNumbers,
@@ -146,16 +165,19 @@ export function useAdminRestaurants(enabled: Ref<boolean>) {
     jump,
     items,
     categories,
+    cities,
     total,
     totalPages,
     loading,
     error,
     categoryError,
+    citiesError,
     notice,
     busy,
     sessionChanged,
     reload,
     loadCategories,
+    loadCities,
     search,
   }
 }

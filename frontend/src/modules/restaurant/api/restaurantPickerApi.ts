@@ -4,10 +4,10 @@ import { toRestaurantModel, type RestaurantResponse } from './restaurantApi'
 import type { RestaurantReadModel } from '../model/restaurant.types'
 
 export interface PickerConditions {
-  range: 'QINGSHUIHE' | 'SHAHE' | 'USER'
-  distanceMeters: 1000 | 3000 | 5000
+  range: 'ANY' | 'QINGSHUIHE' | 'SHAHE' | 'USER'
+  distanceMeters: 1000 | 3000 | 5000 | null
   budget: 'ANY' | '15' | '30' | '50' | '100'
-  /** 五分制综合口碑分；空选项与主动选择不限分别处理。 */
+  /** 五分制综合口碑分。 */
   minRating: 'ANY' | '3' | '3.5' | '4'
   category: string
   diningMode: 'ANY' | 'DINE_IN' | 'DELIVERY'

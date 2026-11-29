@@ -996,6 +996,7 @@ class RestaurantWriteApiIntegrationTest {
                 .andExpect(jsonPath("$.data.totalPages").value(2))
                 .andExpect(jsonPath("$.data.records.length()").value(2))
                 .andExpect(jsonPath("$.data.counts.PENDING").value(3))
+                .andExpect(jsonPath("$.data.records[0].id").value(createdId))
                 .andExpect(jsonPath("$.data.records[0].submitterName").value("fixture_22"));
         mvc.perform(get(endpoint).param("keyword", "%_").header("Authorization", "Bearer " + admin))
                 .andExpect(status().isOk())

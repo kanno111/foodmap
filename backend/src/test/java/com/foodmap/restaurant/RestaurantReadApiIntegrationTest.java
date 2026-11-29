@@ -1162,7 +1162,7 @@ class RestaurantReadApiIntegrationTest {
 
     /** 校区中心只由服务端解释；我附近坐标必须有效，用户半径和预算都包含边界。 */
     @Test
-    void pickerHandlesUserOriginUnknownPricesAndRequiredSelections() throws Exception {
+    void pickerHandlesUserOriginUnknownPricesAndInvalidSelections() throws Exception {
         insert(108, "近处未知预算", "OTHER", null, "UNKNOWN", "夹具", 30.7544, 103.9312, "OPERATING");
         var request = pickerRequest();
         assertThat(picker(request).get("matchedCount").asInt()).isEqualTo(2);
@@ -1185,24 +1185,15 @@ class RestaurantReadApiIntegrationTest {
         request.remove("latitude");
         request.remove("longitude");
         assertThat(picker(request).get("records").size()).isZero();
-        for (String key :
-                List.of(
-                        "range",
-                        "distanceMeters",
-                        "budget",
-                        "minRating",
-                        "category",
-                        "diningMode")) {
-            var missing = pickerRequest();
-            missing.remove(key);
-            mvc.perform(
-                            post("/api/restaurant-picker/candidates")
-                                    .contentType("application/json")
-                                    .content(json.writeValueAsString(missing)))
-                    .andExpect(status().isBadRequest());
-        }
+        mvc.perform(
+                        post("/api/restaurant-picker/candidates")
+                                .contentType("application/json")
+                                .content("{\"distanceMeters\":1000}"))
+                .andExpect(status().isBadRequest());
         for (var entry :
                 Map.<String, Object>of(
+                                "range",
+                                "ANY",
                                 "distanceMeters",
                                 2000,
                                 "budget",
@@ -1224,6 +1215,30 @@ class RestaurantReadApiIntegrationTest {
                                     .content(json.writeValueAsString(invalid)))
                     .andExpect(status().isBadRequest());
         }
+    }
+
+    @Test
+    void pickerDefaultsToUnrestrictedAndKeepsExplicitFilters() throws Exception {
+        jdbc.update("UPDATE restaurants SET restaurant_type='CANTEEN',category_code=NULL WHERE id=9007199254740993");
+        var data = picker(Map.of());
+        assertThat(data.get("matchedCount").asInt()).isEqualTo(5);
+        assertThat(data.get("records").values())
+                .extracting(row -> row.get("id").asText())
+                .containsExactlyInAnyOrder("101", "102", "104", "105", "107");
+        assertThat(data.get("records").values()).allSatisfy(row -> assertThat(row.hasNonNull("distanceKm")).isFalse());
+
+        data = picker(Map.of("category", "OTHER"));
+        assertThat(data.get("matchedCount").asInt()).isEqualTo(3);
+        assertThat(data.get("records").values())
+                .extracting(row -> row.get("id").asText())
+                .containsExactlyInAnyOrder("101", "102", "107");
+
+        var explicit = pickerRequest();
+        explicit.put("range", "ANY");
+        explicit.put("distanceMeters", null);
+        explicit.put("budget", "ANY");
+        explicit.put("minRating", null);
+        assertThat(picker(explicit).get("matchedCount").asInt()).isEqualTo(5);
     }
 
     /** 使用真实五分制口碑生成列，验证三个门槛含边界、先过滤且不使用展示舍入或十分制均分。 */
@@ -1271,18 +1286,12 @@ class RestaurantReadApiIntegrationTest {
         assertThat(data.get("records").size()).isZero();
     }
 
-    /** 只有已确认的字符串枚举可用，不能把空值或任意分数静默解释成不限。 */
+    /** 明确传入的评分字符串仍须使用已支持的枚举。 */
     @ParameterizedTest
     @ValueSource(strings = {"", "3.0", "3.50", "2", "4.5", "5", "NaN", " 3"})
     void pickerRejectsUnsupportedRatingSelections(String rating) throws Exception {
         var request = pickerRequest();
         request.put("minRating", rating);
-        mvc.perform(
-                        post("/api/restaurant-picker/candidates")
-                                .contentType("application/json")
-                                .content(json.writeValueAsString(request)))
-                .andExpect(status().isBadRequest());
-        request.put("minRating", null);
         mvc.perform(
                         post("/api/restaurant-picker/candidates")
                                 .contentType("application/json")

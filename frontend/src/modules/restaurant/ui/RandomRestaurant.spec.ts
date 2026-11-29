@@ -99,14 +99,18 @@ describe('选店弹窗', () => {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await settle()
   }
-  it('打开不抽取、不预选，与首页条件独立；选齐才能抽', async () => {
+  it('初始条件全部不限，确认前不抽取，且与首页条件独立', async () => {
     const catalog = useRestaurantCatalog(pinia)
     catalog.filters.keyword = '火锅'
     await open()
-    expect(host.querySelectorAll('.selected')).toHaveLength(0)
-    expect(host.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(true)
+    expect(host.querySelectorAll('.field-value')).toHaveLength(6)
+    expect(
+      [...host.querySelectorAll('.field-value')].every((value) =>
+        value.textContent?.includes('不限'),
+      ),
+    ).toBe(true)
+    expect(host.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(false)
     expect(fetchPickerCandidates).not.toHaveBeenCalled()
-    await fill()
     vi.mocked(fetchPickerCandidates).mockResolvedValue({
       records: [{ ...restaurantFixture, name: '符合条件的店' }],
       matchedCount: 1,
@@ -115,9 +119,9 @@ describe('选店弹窗', () => {
     await draw()
     expect(fetchPickerCandidates).toHaveBeenCalledWith(
       {
-        range: 'QINGSHUIHE',
-        distanceMeters: 3000,
-        budget: '30',
+        range: 'ANY',
+        distanceMeters: null,
+        budget: 'ANY',
         minRating: 'ANY',
         category: 'ANY',
         diningMode: 'ANY',
@@ -127,17 +131,17 @@ describe('选店弹窗', () => {
       expect.any(AbortSignal),
     )
     expect(host.querySelector('.restaurant-title')?.textContent).toContain('符合条件的店')
+    expect(host.querySelector('.distance')).toBeNull()
     expect(host.textContent).toContain('只有这一家')
     expect(
       await captureLinkTarget(app, host.querySelector<HTMLAnchorElement>('.actions a')),
     ).toContain('from=picker')
     expect(catalog.filters.keyword).toBe('火锅')
   })
-  it('评分不预选，简短结果摘要不丢失完整条件，修改与取消保留原门槛', async () => {
+  it('评分默认不限，简短结果摘要保留完整条件，修改与取消恢复原门槛', async () => {
     await open()
     await fill('')
-    expect(host.querySelector('[type="submit"]')?.textContent).toContain('还需选择 1 项')
-    expect(host.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(true)
+    expect(host.querySelector('#picker-minRating')?.textContent).toContain('不限评分')
     await select('minRating', '3.5')
     await settle()
     expect(host.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(false)
@@ -148,7 +152,7 @@ describe('选店弹窗', () => {
     })
     await draw()
     expect(vi.mocked(fetchPickerCandidates).mock.calls[0]![0].minRating).toBe('3.5')
-    expect(host.querySelector('.summary-tags')?.textContent).toContain('清水河附近')
+    expect(host.querySelector('.summary-tags')?.textContent).toContain('清水河')
     expect(host.querySelectorAll('.summary-tags span')).toHaveLength(2)
     host.querySelector<HTMLButtonElement>('.condition-summary button')!.click()
     await settle()
@@ -164,7 +168,7 @@ describe('选店弹窗', () => {
     await settle()
     expect(host.querySelector('#picker-minRating')?.textContent).toContain('3.5分及以上')
   })
-  it('零候选不会放宽；改条件保留值，关闭再进入清空', async () => {
+  it('零候选保留原条件，改条件保留值，关闭再进入恢复不限', async () => {
     await open()
     await fill()
     vi.mocked(fetchPickerCandidates).mockResolvedValue({
@@ -181,7 +185,14 @@ describe('选店弹窗', () => {
     host.querySelector<HTMLButtonElement>('[aria-label="关闭选店"]')!.click()
     await settle()
     await open()
-    expect(host.querySelectorAll('.selected')).toHaveLength(0)
+    expect(useRestaurantPicker(pinia).draft).toEqual({
+      range: 'ANY',
+      distanceMeters: 0,
+      budget: 'ANY',
+      minRating: 'ANY',
+      category: 'ANY',
+      diningMode: 'ANY',
+    })
   })
   it('故障提供重试；我附近尚未定位不能抽取', async () => {
     await open()
@@ -249,7 +260,7 @@ describe('选店弹窗', () => {
     const toggles = [...host.querySelectorAll<HTMLButtonElement>('.field-toggle')]
     expect(toggles).toHaveLength(6)
     expect(toggles.every((button) => button.getAttribute('aria-expanded') === 'false')).toBe(true)
-    expect(host.querySelector('[type="submit"]')?.textContent).toContain('还需选择 6 项')
+    expect(host.querySelector('[type="submit"]')?.textContent).toContain('帮我选一家')
     toggles[0]!.click()
     await settle()
     expect(host.querySelector<HTMLElement>('#picker-options-range')?.style.display).not.toBe('none')
@@ -258,6 +269,8 @@ describe('选店弹窗', () => {
     expect(toggles[0]!.getAttribute('aria-expanded')).toBe('false')
     expect(host.querySelector<HTMLElement>('#picker-options-range')?.style.display).toBe('none')
     await select('distanceMeters', '3000')
+    expect(host.querySelector('[type="submit"]')?.textContent).toContain('请先选择出发位置')
+    expect(host.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(true)
     expect(toggles[1]!.textContent).toContain('3公里内')
     expect(toggles[1]!.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(toggles[1])
@@ -267,9 +280,11 @@ describe('选店弹窗', () => {
     toggles[1]!.click()
     await settle()
     expect(toggles[1]!.getAttribute('aria-expanded')).toBe('false')
+    await select('distanceMeters', '0')
+    expect(host.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(false)
     expect(fetchPickerCandidates).not.toHaveBeenCalled()
   })
-  it('类别失败可在展开行重试，不清空其他条件；不限始终是主动选择', async () => {
+  it('类别失败可在展开行重试，保留其他条件和默认不限类别', async () => {
     vi.mocked(fetchRestaurantCategories).mockRejectedValueOnce(new Error('类别读取失败'))
     await open()
     await select('budget', 'ANY')
@@ -278,13 +293,12 @@ describe('选店弹窗', () => {
     expect(host.querySelector('[data-group="category"] [role="alert"]')?.textContent).toContain(
       '类别读取失败',
     )
-    expect(useRestaurantPicker(pinia).draft.category).toBe('')
+    expect(useRestaurantPicker(pinia).draft.category).toBe('ANY')
     host.querySelector<HTMLButtonElement>('[data-group="category"] .text-button')!.click()
     await settle()
     await select('category', 'FAST_FOOD')
     expect(host.querySelector('#picker-category')?.textContent).toContain('小吃快餐')
     expect(host.querySelector('#picker-budget')?.textContent).toContain('不限预算')
-    expect(useRestaurantPicker(pinia).completedCount).toBe(2)
     expect(fetchPickerCandidates).not.toHaveBeenCalled()
   })
   it('我附近收起后仍显示定位进度及失败重试，成功前不能提交', async () => {

@@ -28,9 +28,10 @@ let categoryController: globalThis.AbortController | undefined
 let disposed = false
 
 const ranges = [
-  { value: 'QINGSHUIHE', label: '清水河附近' },
-  { value: 'SHAHE', label: '沙河附近' },
-  { value: 'USER', label: '我附近' },
+  { value: 'ANY', label: '不限位置' },
+  { value: 'QINGSHUIHE', label: '清水河' },
+  { value: 'SHAHE', label: '沙河' },
+  { value: 'USER', label: '我的位置' },
 ] as const
 const budgets = ['15', '30', '50', '100', 'ANY'].map((value) => ({
   value,
@@ -48,7 +49,10 @@ const groups = computed(
       {
         key: 'distanceMeters',
         label: '直线距离',
-        options: [1000, 3000, 5000].map((value) => ({ value, label: `${value / 1000}公里内` })),
+        options: [
+          { value: 0, label: '不限距离' },
+          ...[1000, 3000, 5000].map((value) => ({ value, label: `${value / 1000}公里内` })),
+        ],
       },
       { key: 'budget', label: '人均预算', options: budgets },
       {
@@ -82,17 +86,22 @@ const originLabel = computed(() =>
 const summary = computed(() => {
   const c = picker.confirmed
   if (!c) return []
-  return [ranges.find((r) => r.value === c.range)?.label, `${c.distanceMeters / 1000}公里内`]
+  return [
+    ranges.find((r) => r.value === c.range)?.label,
+    c.distanceMeters ? `${c.distanceMeters / 1000}公里内` : '不限距离',
+  ]
 })
 const locating = computed(() => waitingLocation.value && (location.preparing || location.locating))
 const ready = computed(
-  () => picker.complete && (picker.draft.range !== 'USER' || !!userPoint.value) && !picker.loading,
+  () =>
+    !picker.needsOrigin && (picker.draft.range !== 'USER' || !!userPoint.value) && !picker.loading,
 )
 const navigation = computed(() => (picker.current ? navigationUrl(picker.current) : null))
 const canGo = computed(() => !picker.loading && !picker.unavailable && !picker.error)
 const atLast = computed(() => picker.cursor === picker.history.length - 1)
 // 校区距离不能标成“距你”；未知距离保持缺失提示，不用0公里替代。
 const distanceLabel = computed(() => {
+  if (picker.confirmed?.range === 'ANY') return null
   const distance = picker.current?.distanceKm
   return distance === null || distance === undefined || !Number.isFinite(distance) || distance < 0
     ? '距离待补'
@@ -102,16 +111,15 @@ const nextLabel = computed(() =>
   !atLast.value ? '下一家' : picker.exhausted ? '重新抽一轮' : '换一家',
 )
 const submitLabel = computed(() => {
-  if (!picker.complete) return `还需选择 ${groups.value.length - picker.completedCount} 项`
+  if (picker.needsOrigin) return '请先选择出发位置'
   if (locating.value) return '正在定位…'
   if (picker.draft.range === 'USER' && !userPoint.value) return '请先完成定位'
   return picker.editing ? '按新条件重新选' : '帮我选一家'
 })
 
-/** 摘要按选项值匹配，显式“不限”与尚未选择保持区别；字典故障不伪造分类名称。 */
+/** 摘要按选项值匹配；字典故障时保留所选类别。 */
 function selectedLabel(key: keyof PickerDraft) {
   const value = picker.draft[key]
-  if (!value) return '请选择'
   return (
     groups.value.find((group) => group.key === key)?.options.find((o) => o.value === value)
       ?.label ?? '所选类别'
@@ -253,9 +261,7 @@ onUnmounted(() => {
               @click="toggleGroup(group.key)"
             >
               <span class="field-label">{{ group.label }}</span>
-              <span class="field-value" :class="{ placeholder: !picker.draft[group.key] }">{{
-                selectedLabel(group.key)
-              }}</span>
+              <span class="field-value">{{ selectedLabel(group.key) }}</span>
               <PickerIcon
                 name="left"
                 class="field-arrow"
@@ -305,7 +311,7 @@ onUnmounted(() => {
             >
               <span v-if="locating">正在获取位置，请在浏览器提示中允许定位…</span>
               <span v-else-if="userPoint">已取得位置，仅用于本轮选店。</span>
-              <span v-else>定位尚未成功，可重试或改选校区。</span>
+              <span v-else>定位尚未成功，可重试或更改出发位置。</span>
               <button v-if="!locating" type="button" class="text-button" @click="locateMe">
                 {{ userPoint ? '更新位置' : '重试定位' }}
               </button>
@@ -381,7 +387,7 @@ onUnmounted(() => {
                 ><span v-else>暂无评分</span><span class="divider">·</span
                 ><span>{{ picker.current.reviewCount }}条点评</span>
               </div>
-              <span class="distance">{{ distanceLabel }}</span>
+              <span v-if="distanceLabel" class="distance">{{ distanceLabel }}</span>
             </div>
             <p class="price">
               {{ priceLabel(picker.current)
