@@ -20,6 +20,7 @@ const enabled = computed(() => !props.editing)
 const {
   keyword,
   category,
+  cityName,
   page,
   pageSize,
   pageNumbers,
@@ -27,16 +28,19 @@ const {
   jump,
   items,
   categories,
+  cities,
   total,
   totalPages,
   loading,
   error,
   categoryError,
+  citiesError,
   notice,
   busy,
   sessionChanged,
   reload,
   loadCategories,
+  loadCities,
   search,
 } = useAdminRestaurants(enabled)
 
@@ -112,6 +116,16 @@ onBeforeRouteUpdate(() => !busy.value)
                 </svg>
               </button>
             </div>
+            <select
+              v-model="cityName"
+              class="city-filter"
+              aria-label="筛选地区"
+              :disabled="busy"
+              @change="search"
+            >
+              <option value="">全部地区</option>
+              <option v-for="city in cities" :key="city" :value="city">{{ city }}</option>
+            </select>
             <select v-model="category" class="desktop-only" aria-label="美食分类" :disabled="busy">
               <option value="">全部美食</option>
               <option v-for="item in categories" :key="item.code" :value="item.code">
@@ -126,6 +140,9 @@ onBeforeRouteUpdate(() => !busy.value)
           <p v-if="categoryError" class="alert" role="alert">
             分类加载失败：{{ categoryError }}
             <button @click="loadCategories">重试</button>
+          </p>
+          <p v-if="citiesError" class="alert" role="alert">
+            地区加载失败：{{ citiesError }} <button @click="loadCities">重试</button>
           </p>
           <div class="list-summary">
             <span class="desktop-only">{{ loading ? '正在加载…' : `共 ${total} 家公开店铺` }}</span>
@@ -606,16 +623,25 @@ select:focus-visible {
     border-radius: 6px;
   }
   .toolbar {
-    display: block;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
   .search-field {
     display: flex;
+    flex: 1;
     align-items: center;
+    min-width: 0;
     height: 45px;
     overflow: hidden;
     border: 1px solid var(--admin-border);
     border-radius: 7px;
     background: var(--admin-surface);
+  }
+  .city-filter {
+    width: 34%;
+    max-width: 128px;
+    padding: 0 8px;
+    font-size: 13px;
   }
   .toolbar input {
     width: 0;

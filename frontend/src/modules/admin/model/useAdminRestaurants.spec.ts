@@ -2,12 +2,17 @@ import { createApp, nextTick, ref, type App } from 'vue'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAccessToken, clearAccessToken } from '@/shared/api/authSession'
-import { fetchRestaurants, fetchRestaurantCategories } from '@/modules/restaurant'
+import {
+  fetchRestaurants,
+  fetchRestaurantCategories,
+  fetchRestaurantCities,
+} from '@/modules/restaurant'
 import { useAdminRestaurants } from './useAdminRestaurants'
 
 vi.mock('@/modules/restaurant', () => ({
   fetchRestaurants: vi.fn(),
   fetchRestaurantCategories: vi.fn(),
+  fetchRestaurantCities: vi.fn(),
 }))
 
 /** 验证授权快照、写入结果不明与旧查询覆盖这些真实交互边界。 */
@@ -27,6 +32,7 @@ describe('管理员商户维护', () => {
       totalPages: 0,
     })
     vi.mocked(fetchRestaurantCategories).mockResolvedValue([])
+    vi.mocked(fetchRestaurantCities).mockResolvedValue(['成都市', '济源市'])
     host = document.createElement('div')
     app = createApp({
       setup() {
@@ -82,6 +88,43 @@ describe('管理员商户维护', () => {
       expect.objectContaining({ keyword: '未提交的关键词' }),
       1,
       50,
+      expect.any(AbortSignal),
+    )
+  })
+  it('由公开店铺取得地区，选择时与其他条件一起提交并返回第一页', async () => {
+    expect(model.cities.value).toEqual(['成都市', '济源市'])
+    expect(fetchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cityName: undefined }),
+      1,
+      20,
+      expect.any(AbortSignal),
+    )
+    vi.mocked(fetchRestaurants).mockResolvedValue({
+      records: [],
+      page: 1,
+      pageSize: 20,
+      total: 60,
+      totalPages: 3,
+    })
+    model.page.value = 3
+    await settle()
+    model.cityName.value = '济源市'
+    model.category.value = 'HOT_POT'
+    model.keyword.value = ' 火锅 '
+    model.search()
+    await settle()
+    expect(fetchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cityName: '济源市', category: 'HOT_POT', keyword: '火锅' }),
+      1,
+      20,
+      expect.any(AbortSignal),
+    )
+    model.cityName.value = ''
+    model.search()
+    expect(fetchRestaurants).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cityName: undefined }),
+      1,
+      20,
       expect.any(AbortSignal),
     )
   })
