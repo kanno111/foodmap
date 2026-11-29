@@ -119,6 +119,36 @@ describe('审核工作区资料展示与操作', () => {
     await flush()
   }
 
+  it('待审核显示提交时间，已通过和已驳回展示审核时间及排序说明', async () => {
+    const reviewedAt = '2026-11-18T10:00:00Z'
+    vi.mocked(fetchRequestPage).mockImplementation(async (query) => ({
+      records: [
+        {
+          ...record.application,
+          status: query.status,
+          reviewedAt: query.status === 'PENDING' ? null : reviewedAt,
+        },
+      ],
+      total: 1,
+      totalPages: 1,
+      page: 1,
+      pageSize: 20,
+      counts: { PENDING: 1, APPROVED: 1, REJECTED: 1 },
+    }))
+    await mount()
+    expect(host.querySelector('.queue-title')?.textContent).toContain('最早提交优先')
+    expect(host.querySelector('.request-time')?.getAttribute('datetime')).toBe(
+      record.application.createdAt,
+    )
+    for (const selector of ['.tab:nth-child(2)', '.tab:nth-child(3)']) {
+      await click(selector)
+      await vi.runAllTimersAsync()
+      await flush()
+      expect(host.querySelector('.queue-title')?.textContent).toContain('最新审核优先')
+      expect(host.querySelector('.request-time')?.getAttribute('datetime')).toBe(reviewedAt)
+    }
+  })
+
   it('新店仅显示一列完整资料，编辑后的最后输入直接带入审核请求', async () => {
     let finish!: (value: Awaited<ReturnType<typeof approveRequest>>) => void
     vi.mocked(approveRequest).mockImplementation(

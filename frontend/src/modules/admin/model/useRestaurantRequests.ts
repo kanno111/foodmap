@@ -391,6 +391,7 @@ export function useRestaurantRequests() {
       detail.value!.application.status = receipt.status
       detail.value!.application.restaurantId = receipt.restaurantId
       detail.value!.application.approvalMode = receipt.approvalMode
+      detail.value!.application.reviewedAt = receipt.reviewedAt
       detail.value!.reviewedBy = receipt.reviewedBy
       detail.value!.reviewedAt = receipt.reviewedAt
       detail.value!.rejectReason = receipt.rejectReason

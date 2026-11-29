@@ -20,6 +20,7 @@ export interface RequestItem {
   submittedBy: string
   submitterName: string
   createdAt: string
+  reviewedAt?: string | null
   photoCount: number
 }
 export interface RequestPage {

@@ -223,6 +223,7 @@ public class RestaurantRequestReadService {
         var author = names.get(row.getSubmittedBy().toString());
         result.setSubmitterName(author == null ? "用户不可用" : author.getUsername());
         result.setCreatedAt(row.getCreatedAt());
+        result.setReviewedAt(row.getReviewedAt());
         result.setPhotoCount(count);
         return result;
     }

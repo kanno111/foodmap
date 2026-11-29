@@ -28,6 +28,7 @@ public final class RestaurantRequestViews {
         private String submittedBy;
         private String submitterName;
         private Instant createdAt;
+        private Instant reviewedAt;
         private int photoCount;
     }
 

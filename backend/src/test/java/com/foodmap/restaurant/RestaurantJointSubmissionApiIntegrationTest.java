@@ -357,6 +357,41 @@ class RestaurantJointSubmissionApiIntegrationTest {
         approve(id, oldReviewer).andExpect(status().isOk()).andExpect(jsonPath("$.data.replayed").value(true));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"APPROVED", "REJECTED"})
+    void processedRequestsArePagedByReviewTimeThenIdDescending(String status) throws Exception {
+        var ids = new ArrayList<String>();
+        for (String name : List.of("最早提交", "最晚提交", "同一时间审核")) {
+            var input = shop();
+            input.put("name", name);
+            String id = data(submit(input).andExpect(status().isCreated()).andReturn()).path("id").asString();
+            if ("APPROVED".equals(status)) {
+                approve(id, approval(input)).andExpect(status().isOk());
+            } else {
+                reject(id).andExpect(status().isOk());
+            }
+            ids.add(id);
+        }
+        jdbc.update("UPDATE restaurant_change_requests SET created_at='2026-11-01 09:00:00',"
+                + " reviewed_at='2026-11-25 10:00:00' WHERE id=?", ids.get(0));
+        jdbc.update("UPDATE restaurant_change_requests SET created_at='2026-11-03 09:00:00',"
+                + " reviewed_at='2026-11-24 10:00:00' WHERE id=?", ids.get(1));
+        jdbc.update("UPDATE restaurant_change_requests SET created_at='2026-11-02 09:00:00',"
+                + " reviewed_at='2026-11-25 10:00:00' WHERE id=?", ids.get(2));
+
+        var expected = List.of(ids.get(2), ids.get(0), ids.get(1));
+        for (int index = 0; index < expected.size(); index++) {
+            call(get("/api/admin/restaurant-requests")
+                            .param("status", status)
+                            .param("pageSize", "1")
+                            .param("page", Integer.toString(index + 1)), admin, null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.total").value(3))
+                    .andExpect(jsonPath("$.data.records[0].id").value(expected.get(index)))
+                    .andExpect(jsonPath("$.data.records[0].reviewedAt").isNotEmpty());
+        }
+    }
+
     @Test
     void preservesLegacyHashAndNullReviewBehaviorWithoutAllowingLaterAttachment() throws Exception {
         var input = shop();

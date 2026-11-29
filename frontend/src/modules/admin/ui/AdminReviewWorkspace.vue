@@ -151,7 +151,7 @@ onBeforeUnmount(() => photoDialog.value?.close())
             <div class="queue-title">
               <span aria-live="polite"
                 >{{ requestStatusNames[tab] }} · {{ loadingList ? '…' : total }} 条</span
-              ><span>最早提交优先</span>
+              ><span>{{ tab === 'PENDING' ? '最早提交优先' : '最新审核优先' }}</span>
             </div>
             <div v-if="loadingList" class="empty" role="status">正在加载申请…</div>
             <div v-else-if="listError" class="query-error" role="alert">
@@ -178,8 +178,8 @@ onBeforeUnmount(() => photoDialog.value?.close())
                     >店铺已收录</span
                   >
                 </span>
-                <time class="request-time" :datetime="item.createdAt">{{
-                  formatRequestTime(item.createdAt)
+                <time class="request-time" :datetime="item.reviewedAt ?? item.createdAt">{{
+                  formatRequestTime(item.reviewedAt ?? item.createdAt)
                 }}</time>
               </button>
               <p v-if="!items.length" class="empty">
