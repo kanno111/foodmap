@@ -10,6 +10,7 @@ import {
 import { useAdminRestaurants } from './useAdminRestaurants'
 
 vi.mock('@/modules/restaurant', () => ({
+  DEFAULT_RESTAURANT_CITY: '成都市',
   fetchRestaurants: vi.fn(),
   fetchRestaurantCategories: vi.fn(),
   fetchRestaurantCities: vi.fn(),
@@ -91,10 +92,12 @@ describe('管理员商户维护', () => {
       expect.any(AbortSignal),
     )
   })
-  it('由公开店铺取得地区，选择时与其他条件一起提交并返回第一页', async () => {
+  it('首次查询默认成都，切换地区与其他条件一起提交并返回第一页', async () => {
     expect(model.cities.value).toEqual(['成都市', '济源市'])
-    expect(fetchRestaurants).toHaveBeenLastCalledWith(
-      expect.objectContaining({ cityName: undefined }),
+    expect(model.cityName.value).toBe('成都市')
+    expect(fetchRestaurants).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ cityName: '成都市' }),
       1,
       20,
       expect.any(AbortSignal),

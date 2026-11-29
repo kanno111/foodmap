@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import {
+  DEFAULT_RESTAURANT_CITY,
   fetchRestaurants,
   fetchRestaurantCategories,
   fetchRestaurantCities,
@@ -13,14 +14,14 @@ import { toErrorMessage } from '@/shared/lib/toErrorMessage'
 export function useAdminRestaurants(enabled: Ref<boolean>) {
   const keyword = ref(''),
     category = ref(''),
-    cityName = ref(''),
+    cityName = ref(DEFAULT_RESTAURANT_CITY),
     page = ref(1)
   const pageSize = ref(20),
     jumpPage = ref('')
   // 查询按钮应用筛选草稿，翻页不意外使用尚未提交的新条件。
   const appliedKeyword = ref(''),
     appliedCategory = ref(''),
-    appliedCityName = ref('')
+    appliedCityName = ref(cityName.value)
   const pageNumbers = computed(() => {
     const last = Math.max(1, totalPages.value)
     const start = Math.max(1, Math.min(page.value - 2, last - 4))
