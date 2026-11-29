@@ -40,9 +40,7 @@ public class RestaurantPickerService {
                 request.getCheckIds().stream().map(RestaurantIdentifiers::id).distinct().toList();
         // 直接比较五分制口碑生成列，不混用十分制均分，也不按前端四舍五入后的文字过滤。
         var minRating =
-                "ANY".equals(request.getMinRating())
-                        ? null
-                        : new BigDecimal(request.getMinRating());
+                isUnrestricted(request.getMinRating()) ? null : new BigDecimal(request.getMinRating());
         var all = mapper.selectPickerIds(query, minRating);
         var remaining = all.stream().filter(id -> !excluded.contains(id)).toList();
         List<Long> selected;
@@ -61,7 +59,7 @@ public class RestaurantPickerService {
 
     /** HTTP不可覆盖普通餐厅/经营状态；沿用现有SQL对未知价格、位置和用餐方式的严格语义。 */
     private RestaurantListQuery query(RestaurantPickerRequest request) {
-        if (!"ANY".equals(request.getCategory())
+        if (!isUnrestricted(request.getCategory())
                 && mapper.selectCategories().stream()
                         .noneMatch(
                                 category ->
@@ -75,18 +73,18 @@ public class RestaurantPickerService {
         query.setHideClosed(true);
         query.setMaxDistanceMeters(request.getDistanceMeters());
         query.setMaxPrice(
-                "ANY".equals(request.getBudget()) ? null : new BigDecimal(request.getBudget()));
-        query.setCategory("ANY".equals(request.getCategory()) ? "" : request.getCategory());
+                isUnrestricted(request.getBudget()) ? null : new BigDecimal(request.getBudget()));
+        query.setCategory(isUnrestricted(request.getCategory()) ? "" : request.getCategory());
         query.setDiningMode(
                 switch (request.getDiningMode()) {
                     case "DINE_IN" -> "dineIn";
                     case "DELIVERY" -> "delivery";
-                    default -> "";
+                    case null, default -> "";
                 });
         if ("USER".equals(request.getRange())) {
             query.setLatitude(request.getLatitude());
             query.setLongitude(request.getLongitude());
-        } else {
+        } else if (!isUnrestricted(request.getRange())) {
             var campus =
                     "SHAHE".equals(request.getRange())
                             ? campusProperties.getShahe()
@@ -95,5 +93,9 @@ public class RestaurantPickerService {
             query.setLongitude(campus.getLongitude());
         }
         return query;
+    }
+
+    private static boolean isUnrestricted(String value) {
+        return value == null || "ANY".equals(value);
     }
 }

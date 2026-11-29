@@ -40,13 +40,13 @@
 
 | 字段 | 约束及含义 |
 | --- | --- |
-| range | 必填；QINGSHUIHE、SHAHE或USER；校区中心复用服务端`app.ranking.qingshuihe/shahe`经纬度，距离上限由本请求决定 |
-| distanceMeters | 必填整数；仅1000、3000、5000，含边界 |
-| budget | 必填字符串；ANY、15、30、50、100；显式ANY才不限，未知价格不满足明确上限 |
-| minRating | 必填字符串；ANY、3、3.5、4；五分制综合口碑分的最低门槛，含边界。明确门槛时排除暂无评分，ANY允许暂无评分；比较现有`reputation_score`原始精度，不以展示的一位小数或十分制均分比较 |
-| category | 必填；ANY或当前启用的普通美食分类编码，不接受食堂/停用/不存在编码 |
-| diningMode | 必填；ANY、DINE_IN、DELIVERY；明确方式只匹配对应字段为true的店，未知不满足 |
-| latitude、longitude | USER时必须同时提供有效GCJ-02坐标，校区范围不接受自定义坐标；不写入账号或业务表 |
+| range | 可省略，默认ANY。出发位置可设为QINGSHUIHE、SHAHE或USER。校区中心复用服务端`app.ranking.qingshuihe/shahe`经纬度 |
+| distanceMeters | 可省略，默认不限。提供时仅接受1000、3000、5000（含边界），并且需要指定出发位置 |
+| budget | 可省略，默认ANY。其余支持15、30、50、100，未知价格不满足明确上限 |
+| minRating | 可省略，默认ANY。其余支持3、3.5、4，按五分制综合口碑分的原始精度比较，含边界。明确门槛时排除暂无评分 |
+| category | 可省略，默认ANY。指定分类时使用当前启用的普通美食分类编码 |
+| diningMode | 可省略，默认ANY。选择DINE_IN或DELIVERY时只匹配对应字段为true的店 |
+| latitude、longitude | USER时必须同时提供有效GCJ-02坐标。其他出发位置不接受自定义坐标。坐标仅用于本次查询 |
 | excludeIds | 可省略为空数组，不可null；最多50000个合法Long范围正整数字符串；包括本轮已展示与已预取ID，重复ID按集合处理 |
 | checkIds | 可省略为空数组，不可null；最多5个合法ID；非空进入复核模式，去重并保留请求顺序 |
 
@@ -67,7 +67,7 @@
 
 **错误码**
 
-成功含空结果均为200；缺必选项、非法枚举/距离、错误坐标、非法ID/数组规模等返回400 `COMMON_VALIDATION_FAILED`，JSON类型/语法错误400 `COMMON_MALFORMED_REQUEST`；停用/不存在类别或越过Long范围的ID返回400 `RESTAURANT_INVALID_INPUT`。数据库或未预期故障500，不能当成无候选。其他方法/路径不因该POST公开而放开。公开调用不附带过期Bearer，主动提供无效Bearer仍可能401。
+成功含空结果均为200；非法枚举/距离、距离缺出发位置、错误坐标、非法ID/数组规模等返回400 `COMMON_VALIDATION_FAILED`，JSON类型/语法错误400 `COMMON_MALFORMED_REQUEST`；停用/不存在类别或越过Long范围的ID返回400 `RESTAURANT_INVALID_INPUT`。数据库或未预期故障500，不能当成无候选。其他方法/路径不因该POST公开而放开。公开调用不附带过期Bearer，主动提供无效Bearer仍可能401。
 
 **副作用与限制**
 

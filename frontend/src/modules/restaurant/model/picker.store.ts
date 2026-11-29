@@ -4,27 +4,22 @@ import { fetchPickerCandidates, type PickerConditions } from '../api/restaurantP
 import { toErrorMessage } from '@/shared/lib/toErrorMessage'
 import type { RestaurantReadModel } from './restaurant.types'
 
-export type PickerDraft = {
-  range: '' | PickerConditions['range']
-  distanceMeters: 0 | PickerConditions['distanceMeters']
-  budget: '' | PickerConditions['budget']
-  minRating: '' | PickerConditions['minRating']
-  category: string
-  diningMode: '' | PickerConditions['diningMode']
+export type PickerDraft = Omit<PickerConditions, 'latitude' | 'longitude' | 'distanceMeters'> & {
+  distanceMeters: 0 | NonNullable<PickerConditions['distanceMeters']>
 }
 
-const emptyDraft = (): PickerDraft => ({
-  range: '',
+const defaultDraft = (): PickerDraft => ({
+  range: 'ANY',
   distanceMeters: 0,
-  budget: '',
-  minRating: '',
-  category: '',
-  diningMode: '',
+  budget: 'ANY',
+  minRating: 'ANY',
+  category: 'ANY',
+  diningMode: 'ANY',
 })
 
 /** 一轮选店只保留会话内存；详情往返可恢复，主动关闭清空，绝不写入首页catalog或账号。 */
 export const useRestaurantPicker = defineStore('restaurant-picker', () => {
-  const draft = reactive(emptyDraft())
+  const draft = reactive(defaultDraft())
   const confirmed = ref<PickerConditions | null>(null)
   const phase = ref<'conditions' | 'results'>('conditions')
   const history = ref<RestaurantReadModel[]>([])
@@ -44,8 +39,7 @@ export const useRestaurantPicker = defineStore('restaurant-picker', () => {
   let retryCursor = -1
   let generation = 0
   let controller: AbortController | undefined
-  const completedCount = computed(() => Object.values(draft).filter(Boolean).length)
-  const complete = computed(() => completedCount.value === Object.keys(draft).length)
+  const needsOrigin = computed(() => draft.range === 'ANY' && draft.distanceMeters > 0)
   const current = computed(() => history.value[cursor.value] ?? null)
 
   /** 取消和代次一起使用，避免关窗/改条件后已到达网络层的旧结果重新填回。 */
@@ -68,7 +62,7 @@ export const useRestaurantPicker = defineStore('restaurant-picker', () => {
   }
   function reset() {
     resetRound()
-    Object.assign(draft, emptyDraft())
+    Object.assign(draft, defaultDraft())
     confirmed.value = null
     phase.value = 'conditions'
     pendingReturn.value = false
@@ -76,20 +70,24 @@ export const useRestaurantPicker = defineStore('restaurant-picker', () => {
     originRoute.value = '/'
   }
 
-  /** 只有用户确认完整条件才启动；位置来自本次选择，校区请求不携带共享定位值。 */
+  /** 空条件默认不限，指定直线距离时使用本轮明确选定的出发位置。 */
   async function start(location?: [number, number]) {
-    if (!complete.value || loading.value) return
+    if (loading.value) return
+    if (needsOrigin.value) {
+      error.value = '请选择出发位置，或将直线距离设为不限。'
+      return
+    }
     if (draft.range === 'USER' && !location) {
-      error.value = '请先完成定位，或选择清水河、沙河附近。'
+      error.value = '请先完成定位，或更改出发位置。'
       return
     }
     confirmed.value = {
-      range: draft.range as PickerConditions['range'],
-      distanceMeters: draft.distanceMeters as PickerConditions['distanceMeters'],
-      budget: draft.budget as PickerConditions['budget'],
-      minRating: draft.minRating as PickerConditions['minRating'],
+      range: draft.range,
+      distanceMeters: draft.distanceMeters || null,
+      budget: draft.budget,
+      minRating: draft.minRating,
       category: draft.category,
-      diningMode: draft.diningMode as PickerConditions['diningMode'],
+      diningMode: draft.diningMode,
       ...(draft.range === 'USER' && location
         ? { longitude: location[0], latitude: location[1] }
         : {}),
@@ -206,7 +204,7 @@ export const useRestaurantPicker = defineStore('restaurant-picker', () => {
     if (!confirmed.value) return
     Object.assign(draft, {
       range: confirmed.value.range,
-      distanceMeters: confirmed.value.distanceMeters,
+      distanceMeters: confirmed.value.distanceMeters ?? 0,
       budget: confirmed.value.budget,
       minRating: confirmed.value.minRating,
       category: confirmed.value.category,
@@ -234,8 +232,7 @@ export const useRestaurantPicker = defineStore('restaurant-picker', () => {
     pendingReturn,
     originRoute,
     editing,
-    completedCount,
-    complete,
+    needsOrigin,
     current,
     cancel,
     reset,
