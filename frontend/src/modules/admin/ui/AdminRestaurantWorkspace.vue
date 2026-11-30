@@ -11,13 +11,20 @@ import AdminHeader from './AdminHeader.vue'
 
 const props = defineProps<{
   editing?: boolean
+  detail?: boolean
   username: string
   loggingOut: boolean
   sessionError: string | null
 }>()
 defineEmits<{ logout: [] }>()
 const route = useRoute()
-const enabled = computed(() => !props.editing)
+const showingList = computed(() => !props.editing && !props.detail)
+const visitedList = ref(showingList.value)
+watch(showingList, (visible) => {
+  if (visible) visitedList.value = true
+})
+// 详情和列表共用同一个工作区。返回时保留已加载的行及筛选，路由直接恢复原滚动位置。
+const enabled = computed(() => visitedList.value && !props.editing)
 const {
   keyword,
   category,
@@ -79,9 +86,9 @@ onBeforeRouteUpdate(() => !busy.value)
     <p v-if="sessionError" class="alert" role="alert">{{ sessionError }}</p>
     <div class="shell">
       <AdminSidebar />
-      <main>
-        <slot v-if="editing" />
-        <template v-else-if="!sessionChanged">
+      <main :class="{ 'detail-main': detail }">
+        <slot v-if="editing || detail" />
+        <div v-if="visitedList && !editing && !sessionChanged" v-show="showingList">
           <div class="heading">
             <div>
               <h1>商户管理</h1>
@@ -196,7 +203,11 @@ onBeforeRouteUpdate(() => !busy.value)
               <tbody>
                 <tr v-for="item in items" :key="item.id">
                   <td class="merchant-summary">
-                    <strong class="merchant-name">{{ item.name }}</strong
+                    <AppLink
+                      class="merchant-name"
+                      :to="{ name: 'admin-restaurant-detail', params: { id: item.id } }"
+                      :aria-disabled="busy"
+                      >{{ item.name }}</AppLink
                     ><small class="merchant-address" :title="item.address">{{
                       item.address || '地址待补充'
                     }}</small
@@ -346,8 +357,10 @@ onBeforeRouteUpdate(() => !busy.value)
             @deleted="removed"
             @close="closeDelete"
           />
-        </template>
-        <p v-else class="alert" role="alert">登录状态已变化，请重新进入商户管理。</p>
+        </div>
+        <p v-if="sessionChanged && showingList" class="alert" role="alert">
+          登录状态已变化，请重新进入商户管理。
+        </p>
       </main>
     </div>
   </div>
@@ -376,6 +389,19 @@ onBeforeRouteUpdate(() => !busy.value)
 main {
   min-width: 0;
   padding: 30px 40px 60px;
+  /* 列表和详情切换时，由路由恢复滚动位置。 */
+  overflow-anchor: none;
+}
+.detail-main {
+  padding: 0;
+}
+.merchant-name {
+  color: var(--admin-primary);
+  font-weight: 700;
+}
+.merchant-name:hover,
+.merchant-name:focus-visible {
+  text-decoration: underline;
 }
 .heading {
   display: flex;

@@ -14,6 +14,7 @@ const props = defineProps<{
   item: ReviewItem
   viewerId?: string
   starScale?: boolean
+  readOnly?: boolean
   storeName?: string
   /** 折叠菜单选中后原按钮已隐藏，关闭历史时回到仍可见的更多入口。 */
   restoreFocus?: () => void
@@ -195,6 +196,7 @@ function refresh() {
             :store-to="`/restaurants/${restaurantId}`"
             :store-name="storeName || '查看店铺'"
             :star-scale="starScale"
+            :read-only="readOnly"
             :authenticated="!!viewerId"
             :viewer-id="viewerId"
             :busy="false"

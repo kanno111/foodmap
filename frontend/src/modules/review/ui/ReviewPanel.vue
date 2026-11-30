@@ -17,6 +17,7 @@ const props = defineProps<{
     revision?: number
     starScale?: boolean
     title?: string
+    readOnly?: boolean
   }>(),
   emit = defineEmits<{ changed: []; photos: [update: DetailPhotoUpdate] }>()
 const gateway = inject(reviewGatewayKey, unavailableReviewGateway),
@@ -260,7 +261,9 @@ function viewWall(id: string) {
       <p>{{ error }}</p>
       <button type="button" @click="load(requestedPage)">重试</button>
     </div>
-    <p v-else-if="!records.length" class="empty">还没有人评价，来当第一个吧。</p>
+    <p v-else-if="!records.length" class="empty">
+      {{ readOnly ? '暂无点评。' : '还没有人评价，来当第一个吧。' }}
+    </p>
     <details v-if="preview && wall.length" class="student-album">
       <summary>同学上传的照片（{{ wall.length }}） · 查看照片与原点评</summary>
       <p>下方各条点评保留作者和照片对应关系，点击照片可查看大图。</p>
@@ -275,6 +278,7 @@ function viewWall(id: string) {
       :key="item.id"
       :item="item"
       :preview="preview"
+      :read-only="readOnly"
       :star-scale="starScale"
       :list-card="starScale && !preview"
       :load-media-near-viewport="!preview"
@@ -294,6 +298,7 @@ function viewWall(id: string) {
           :restaurant-id="restaurantId"
           :item="item"
           :viewer-id="viewerId"
+          :read-only="readOnly"
           :star-scale="starScale"
           :restore-focus="restoreFocus"
           @photo="view"
@@ -313,7 +318,7 @@ function viewWall(id: string) {
         下一页点评
       </button>
     </nav>
-    <Teleport to="body">
+    <Teleport v-if="!readOnly" to="body">
       <dialog
         ref="confirm"
         class="delete-dialog"

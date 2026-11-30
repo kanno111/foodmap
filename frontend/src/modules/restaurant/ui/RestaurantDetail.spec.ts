@@ -35,12 +35,17 @@ vi.mock('@/modules/review', async () => {
       props: {
         restaurantId: { type: String, default: '' },
         revision: { type: Number, default: 0 },
+        readOnly: Boolean,
       },
       setup(props) {
         return () =>
           h(
             'div',
-            { class: 'test-review-panel', 'data-revision': props.revision },
+            {
+              class: 'test-review-panel',
+              'data-revision': props.revision,
+              'data-read-only': props.readOnly,
+            },
             props.restaurantId,
           )
       },
@@ -84,15 +89,29 @@ describe('restaurant detail API integration', () => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
-  async function mount() {
+  async function mount(admin = false) {
     app = createApp({
-      render: () => h(RestaurantDetail, { id: currentId.value }),
+      render: () => h(RestaurantDetail, { id: currentId.value, admin }),
     })
       .use(router)
       .use(createPinia())
     app.mount(host)
     await settle()
   }
+
+  it('管理端复用详情和点评布局，直达时可返回商户列表', async () => {
+    await router.push(`/admin/restaurants/${restaurantFixture.id}`)
+    await mount(true)
+    expect(host.querySelector('.detail-hero h1')?.textContent).toBe(restaurantFixture.name)
+    expect(host.querySelector('.test-publish, .detail-extra')).toBeNull()
+    expect(host.querySelector('.test-review-panel')?.getAttribute('data-read-only')).toBe('true')
+    expect(
+      await captureLinkTarget(app, host.querySelector<HTMLAnchorElement>('.admin-edit-entry')),
+    ).toBe(`/admin/restaurants/${restaurantFixture.id}/edit`)
+    const back = host.querySelector<HTMLAnchorElement>('.detail-breadcrumb a')!
+    expect(back.getAttribute('aria-label')).toBe('返回商户管理')
+    expect(await captureLinkTarget(app, back)).toBe('/admin/restaurants')
+  })
 
   it('loads the direct ID and preserves unknown values without internal labels', async () => {
     await mount()

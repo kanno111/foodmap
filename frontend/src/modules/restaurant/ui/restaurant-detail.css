@@ -344,6 +344,9 @@ h2 {
 .correction-entry:hover {
   color: #df7b23;
 }
+.admin-edit-entry {
+  margin-inline-start: auto;
+}
 @media (max-width: 900px) {
   .restaurant-detail {
     padding-right: 24px;

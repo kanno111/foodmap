@@ -16,8 +16,9 @@ import ReviewPanel from './ReviewPanel.vue'
 vi.mock('@/modules/community', () => ({
   ContentActions: { render: () => h('span', { class: 'content-actions' }, '赞') },
   UserIdentity: {
-    props: ['username'],
-    setup: (props: { username: string }) => () => h('span', props.username),
+    props: ['username', 'userId'],
+    setup: (props: { username: string; userId?: string }) => () =>
+      h('span', { class: 'test-author', 'data-user-id': props.userId }, props.username),
   },
 }))
 vi.mock('@/modules/account/ui/UserAvatar.vue', () => ({
@@ -54,7 +55,7 @@ const page = () => ({
   totalReviews: 2,
   totalPages: 1,
 })
-const props = reactive({ restaurantId: '501', starScale: true })
+const props = reactive({ restaurantId: '501', starScale: true, readOnly: false })
 const list = vi.fn(),
   listReplies = vi.fn(),
   history = vi.fn(),
@@ -108,6 +109,7 @@ beforeEach(() => {
   host = document.createElement('div')
   document.body.append(host)
   props.restaurantId = '501'
+  props.readOnly = false
   list.mockResolvedValue(page())
   listReplies.mockResolvedValue(replies)
   history.mockResolvedValue({
@@ -136,6 +138,23 @@ beforeEach(() => {
       },
     },
   })
+})
+
+it('只读点评保留作者、原文和历史，不挂载互动或个人主页入口', async () => {
+  props.readOnly = true
+  await mount()
+  expect(host.querySelector('.body')?.textContent).toContain(item.body)
+  expect(host.querySelector('.test-avatar')).not.toBeNull()
+  expect(host.querySelector('.test-author')?.getAttribute('data-user-id')).toBeNull()
+  expect(host.querySelector('.content-actions, .review-body-link, .delete-review')).toBeNull()
+  await click('.history-trigger')
+  const historyDialog = document.querySelector<HTMLDialogElement>('.history-dialog[open]')!
+  expect(historyDialog.textContent).toContain('历史点评正文')
+  expect(historyDialog.querySelector('.test-author')?.getAttribute('data-user-id')).toBeNull()
+  expect(
+    historyDialog.querySelector('.content-actions, .history-detail-link, .delete-review'),
+  ).toBeNull()
+  expect(listReplies).not.toHaveBeenCalled()
 })
 afterEach(() => {
   app?.unmount()

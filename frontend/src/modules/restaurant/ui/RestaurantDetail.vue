@@ -19,7 +19,7 @@ import { useRestaurantCatalog } from '../model/catalog.store'
 import { isProvenanceTag } from './restaurantPresentation'
 import { useReturnNavigation } from '@/shared/lib/useReturnNavigation'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; admin?: boolean }>()
 const restaurant = ref<RestaurantReadModel | null>(null)
 const isCanteen = computed(() => restaurant.value?.restaurantType === 'CANTEEN')
 const navigation = computed(() => (restaurant.value ? navigationUrl(restaurant.value) : null))
@@ -35,10 +35,16 @@ const diningMethods = computed(() =>
 const albumVisible = ref(false)
 const route = useRoute()
 const router = useRouter()
-const fromMap = computed(() => route.query.from === 'map')
-const fromPicker = computed(() => route.query.from === 'picker')
+const fromMap = computed(() => !props.admin && route.query.from === 'map')
+const fromPicker = computed(() => !props.admin && route.query.from === 'picker')
 const picker = useRestaurantPicker()
-const { returnTarget, returnToPrevious } = useReturnNavigation(() => '/')
+const { returnTarget, returnToPrevious } = props.admin
+  ? useReturnNavigation(
+      '/admin/restaurants',
+      (value): value is string =>
+        typeof value === 'string' && /^\/admin\/restaurants(?:\?[^#\\\s]*)?$/.test(value),
+    )
+  : useReturnNavigation('/')
 const backTarget = computed(() =>
   fromMap.value ? '/map' : fromPicker.value ? '/?picker=return' : returnTarget.value,
 )
@@ -169,7 +175,10 @@ onUnmounted(() => {
       aria-labelledby="restaurant-title"
     >
       <nav class="detail-breadcrumb" aria-label="详情导航">
-        <AppLink :to="backTarget" aria-label="返回" @click.capture="returnToSource"
+        <AppLink
+          :to="backTarget"
+          :aria-label="admin ? '返回商户管理' : '返回'"
+          @click.capture="returnToSource"
           ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg
         ></AppLink>
       </nav>
@@ -186,7 +195,7 @@ onUnmounted(() => {
         <div class="detail-heading">
           <div class="hero-topline">
             <h1 id="restaurant-title">{{ restaurant.name }}</h1>
-            <FavoriteButton :restaurant-id="restaurant.id" icon-only />
+            <FavoriteButton v-if="!admin" :restaurant-id="restaurant.id" icon-only />
           </div>
           <div
             v-if="
@@ -253,14 +262,20 @@ onUnmounted(() => {
           <!-- 主操作与次要入口统一排列，收藏回执仍保留在原控件内。 -->
           <div class="detail-primary-actions">
             <ReviewComposer
-              v-if="!restaurant.closed"
+              v-if="!admin && !restaurant.closed"
               :restaurant="restaurant"
               fixed-target
               trigger-label="＋ 写点评"
               @published="published"
             />
             <AppLink
-              v-if="!isCanteen"
+              v-if="admin"
+              class="correction-entry admin-edit-entry"
+              :to="`/admin/restaurants/${encodeURIComponent(restaurant.id)}/edit`"
+              >编辑资料</AppLink
+            >
+            <AppLink
+              v-else-if="!isCanteen"
               class="correction-entry"
               :to="`/restaurants/${encodeURIComponent(restaurant.id)}/correction`"
               >补充 / 纠错</AppLink
@@ -283,12 +298,13 @@ onUnmounted(() => {
           :key="restaurant.id"
           :restaurant-id="restaurant.id"
           :revision="reviewRevision"
+          :read-only="admin"
           star-scale
           title="同学点评"
           @changed="refreshStatistics"
         />
       </section>
-      <footer class="detail-extra">
+      <footer v-if="!admin" class="detail-extra">
         <RestaurantManagementActions :id="restaurant.id" :key="restaurant.id" />
       </footer>
     </article>

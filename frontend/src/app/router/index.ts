@@ -83,6 +83,13 @@ const router = createRouter({
       meta: { title: '编辑店铺 · 管理工作台', layout: 'admin' },
     },
     {
+      path: '/admin/restaurants/:id([1-9]\\d{0,18})',
+      name: 'admin-restaurant-detail',
+      component: () => import('@/pages/admin/AdminRestaurantPage.vue'),
+      props: (route) => ({ detail: true, id: String(route.params.id) }),
+      meta: { title: '店铺详情 · 管理工作台', layout: 'admin' },
+    },
+    {
       path: '/previews/review-history',
       component: () => import('@/pages/review/ReviewHistoryPreviewPage.vue'),
       meta: { title: '多次点评展示预览' },
@@ -212,6 +219,8 @@ const router = createRouter({
   // 浏览器前进/后退恢复列表阅读位置，普通跳转仍从新页面顶部开始。
   scrollBehavior: async (to, from, savedPosition) => {
     const ticket = ++scrollGeneration
+    if (!savedPosition && to.name === 'admin-restaurant-detail' && to.path !== from.path)
+      return { top: 0, behavior: 'instant' }
     // 替换分页或筛选参数不重置阅读位置；真正的历史回退等待列表读取后再恢复。
     if (!savedPosition) return to.path === from.path && to.hash === from.hash ? false : { top: 0 }
     // 首批内容未就绪时等待；首页保留的卡片能容纳原位置时，不必等后台刷新。

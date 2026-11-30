@@ -24,6 +24,7 @@ const gateway = inject(reviewGatewayKey, unavailableReviewGateway)
 const props = defineProps<{
   item: ReviewItem
   preview?: boolean
+  readOnly?: boolean
   starScale?: boolean
   /** 个人主页已展示作者，仅当前点评省去重复署名，历史记录保持完整展示。 */
   profileEntry?: boolean
@@ -72,6 +73,7 @@ const directHistory = computed(() => props.desktopList && desktop.value)
 const hasDetail = computed(
   () =>
     (props.listCard || props.detailEntry) &&
+    !props.readOnly &&
     !props.preview &&
     props.repliesEnabled !== false &&
     !!gateway.listReplies,
@@ -108,7 +110,7 @@ defineEmits<{
         />
         <div class="author-identity">
           <UserIdentity
-            :user-id="item.authorId"
+            :user-id="readOnly ? undefined : item.authorId"
             :username="item.username"
             :level="item.authorLevel"
             :authenticated="authenticated"
@@ -196,7 +198,7 @@ defineEmits<{
       </div>
     </details>
     <!-- 同一行放置互动入口；展开的回复列表及编辑框独占后续整行，避免压缩正文。 -->
-    <div class="entry-interactions">
+    <div v-if="!readOnly" class="entry-interactions">
       <time v-if="profileEntry && !listCard" class="entry-footer-date" :datetime="item.createdAt">{{
         new Date(item.createdAt).toLocaleDateString('zh-CN')
       }}</time>
@@ -323,9 +325,12 @@ defineEmits<{
         查看点评 ›
       </button>
     </div>
+    <div v-else-if="$slots.history" class="entry-interactions">
+      <slot name="history" />
+    </div>
 
     <slot
-      v-if="!listCard && (preview || repliesEnabled === false || !gateway.listReplies)"
+      v-if="!readOnly && !listCard && (preview || repliesEnabled === false || !gateway.listReplies)"
       name="history"
     >
       <p v-if="item.historyCount && !item.previousReviews?.length" class="history-note">
