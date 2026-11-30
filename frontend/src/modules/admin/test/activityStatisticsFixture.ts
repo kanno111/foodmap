@@ -9,6 +9,7 @@ export function activityStatisticsFixture(): ActivityStatistics {
     currentDate: '2026-11-19',
     fetchedAt: '2026-11-19T06:32:00Z',
     sevenDayActiveUserCount: 436,
+    totalReviewCount: 2148,
     sevenDayCollectionStatus: 'NORMAL',
     days: Array.from({ length: 30 }, (_, index) => {
       const date = shiftActivityDate('2026-11-19', index - 29)

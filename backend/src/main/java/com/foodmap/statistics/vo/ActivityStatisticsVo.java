@@ -15,6 +15,7 @@ public class ActivityStatisticsVo {
     private LocalDate currentDate;
     private Instant fetchedAt;
     private Long sevenDayActiveUserCount;
+    private Long totalReviewCount;
     private String sevenDayCollectionStatus = "UNKNOWN";
     private List<Day> days = List.of();
 

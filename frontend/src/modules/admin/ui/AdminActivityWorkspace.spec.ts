@@ -40,8 +40,11 @@ describe('使用统计工作区', () => {
   })
   it('数字按协议展示，切换图表不重新读取，单位与键盘标签同步', async () => {
     expect([...host.querySelectorAll('.activity-metric-number')].map((n) => n.textContent)).toEqual(
-      ['128截至当前', '436', '12', '37'],
+      ['128截至当前', '436', '12', '37', '2,148'],
     )
+    expect(
+      host.querySelector('.activity-metric:last-child .activity-metric-label')?.textContent,
+    ).toBe('总点评数')
     const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]')
     tabs[2]!.click()
     await nextTick()
@@ -53,12 +56,12 @@ describe('使用统计工作区', () => {
     expect(host.querySelector('.activity-axis-unit')?.textContent).toBe('人')
     expect(load).not.toHaveBeenCalled()
   })
-  it('没有接口数据时四项保持未知，失败可重试，不出现示例数字', async () => {
+  it('没有接口数据时五项保持未知，失败可重试', async () => {
     data.value = null
     error.value = '暂时无法读取统计数据'
     await nextTick()
     expect([...host.querySelectorAll('.activity-metric-number')].map((n) => n.textContent)).toEqual(
-      ['—', '—', '—', '—'],
+      ['—', '—', '—', '—', '—'],
     )
     expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain('暂时无法读取统计数据')
     host.querySelector<HTMLButtonElement>('.activity-state button')!.click()
@@ -78,10 +81,11 @@ describe('使用统计工作区', () => {
       },
     ]
     fixture.sevenDayCollectionStatus = 'PARTIAL'
+    fixture.totalReviewCount = 0
     data.value = fixture
     await nextTick()
     expect([...host.querySelectorAll('.activity-metric-number')].map((n) => n.textContent)).toEqual(
-      ['—', '436', '0', '37'],
+      ['—', '436', '0', '37', '0'],
     )
     expect(host.querySelector('.activity-chart-empty')?.textContent).toBe('暂无可展示的数据')
     expect(host.querySelector('tbody tr')?.textContent).toContain('未采集')

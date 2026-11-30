@@ -43,6 +43,11 @@ public class ReviewReadService {
 
     public record AuthorReview(String restaurantName, ReviewPageVo.CurrentReview review) {}
 
+    /** 按正式点评记录计数，包含历史点评及随已删除商户保留的点评。 */
+    public long countPublishedReviews() {
+        return mapper.countPublishedReviews();
+    }
+
     @PreAuthorize("hasRole('ADMIN')")
     public List<AuthorReview> pageByAuthor(long user, int limit, long offset) {
         var rows = mapper.pageByAuthor(user, limit, offset);

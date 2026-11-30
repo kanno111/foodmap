@@ -57,6 +57,7 @@
   "currentDate": "2026-11-19",
   "fetchedAt": "2026-11-19T06:32:00Z",
   "sevenDayActiveUserCount": 128,
+  "totalReviewCount": 2148,
   "sevenDayCollectionStatus": "PARTIAL",
   "days": [
     {
@@ -79,17 +80,18 @@
 | `currentDate` | 本次读取的北京时间日期，YYYY-MM-DD |
 | `fetchedAt` | 本次读取UTC时刻，与活跃同步时间不同 |
 | `sevenDayActiveUserCount` | 今天及前6天已采集账号的集合并集人数，无法确认时NULL；不累加日活 |
+| `totalReviewCount` | 当前保留的正式点评条数，包含已发布的历史点评和随已删除店铺保留的记录，读取失败时为 `null` |
 | `sevenDayCollectionStatus` | NORMAL完整、PARTIAL部分、UNKNOWN无法确认 |
 | `days` | 升序日汇总，最多30项，启用前不返回行；历史未采集日期可能缺行或返回未知行 |
 
 日汇总字段为`date`、`activeUserCount`、`newUserCount`、`publishedReviewCount`、`collectionStatus`、`activeSyncedAt`。计数为非负JSON安全整数或NULL；NULL表示未知，真实0仍为0。活跃计数和同步时间同时为空或同时有值；NORMAL要求三个计数已知。PARTIAL的已知数值只表示已确认采集的部分，不能当作完整统计。同步约60秒一次，因此今日活跃可能延迟；`fetchedAt`不保证所有采集结果都已同步。
 
-从未启用时`startedAt:null`、`days:[]`、七日人数NULL且状态UNKNOWN。启用首日、启用不足7天、采集暂停／中断或已知数据丢失时保守标记不完整；关闭采集后仍可读取历史，七日并集返回NULL／UNKNOWN。前端缺失日期不补0、折线留空，首次失败可重试，后续刷新失败保留上次结果与原读取时间。
+从未启用时`startedAt:null`、`days:[]`、七日人数NULL且状态UNKNOWN。启用首日、启用不足7天、采集暂停／中断或已知数据丢失时保守标记不完整；关闭采集后仍可读取历史，七日并集返回NULL／UNKNOWN。`totalReviewCount` 独立读取，未启用采集时也可返回。前端缺失日期不补0、折线留空，首次失败可重试，后续刷新失败保留上次结果与原读取时间。
 
 **错误码**
 
-401／403及通用错误沿用通用约定；汇总无法读取、元数据非法或计数超出JSON安全整数范围时503 `ACTIVITY_STATISTICS_UNAVAILABLE`。Redis不可用但MySQL汇总可读时仍可返回200，保留已保存数字，七日并集返回NULL／UNKNOWN，受影响数据标为PARTIAL。
+401／403及通用错误沿用通用约定；日汇总无法读取、元数据非法或日计数超出JSON安全整数范围时503 `ACTIVITY_STATISTICS_UNAVAILABLE`。Redis不可用但MySQL汇总可读时仍可返回200，保留已保存数字，七日并集返回NULL／UNKNOWN，受影响数据标为PARTIAL。点评总数单独读取失败或超出JSON安全整数范围时，该字段返回 `null`。
 
 **副作用与限制**
 
-只返回汇总，不返回账号集合。读取不增加活跃、新增或点评计数；读取过程中发现Redis运行标识变化时会持久标记受影响日期为部分数据。所有指标从正式启用后开始，不回补历史；删评不回扣曾发布数量。采集启用、故障边界及部署约定见[存储协作](../architecture/activity-statistics.md)。
+接口返回汇总数据。读取不增加活跃、新增或点评发布计数；读取过程中发现Redis运行标识变化时会持久标记受影响日期为部分数据。日指标从正式启用后开始采集。删除点评会减少点评总数，曾发布数量仍按发布时记录。采集启用、故障边界及部署约定见[存储协作](../architecture/activity-statistics.md)。

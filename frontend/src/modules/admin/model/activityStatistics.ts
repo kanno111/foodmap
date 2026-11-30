@@ -10,7 +10,7 @@ export interface ActivityDay {
   activeSyncedAt: string | null
 }
 
-/** 前端先行约定的读取投影，后端尚待实现；NULL始终保留为未知。 */
+/** 管理端统计读取投影，null 表示未知。 */
 export interface ActivityStatistics {
   enabled: boolean
   timezone: 'Asia/Shanghai'
@@ -18,6 +18,7 @@ export interface ActivityStatistics {
   currentDate: string
   fetchedAt: string
   sevenDayActiveUserCount: number | null
+  totalReviewCount: number | null
   sevenDayCollectionStatus: CollectionStatus
   days: ActivityDay[]
 }

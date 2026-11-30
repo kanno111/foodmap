@@ -12,6 +12,9 @@ import java.util.List;
 /** 只读reviews；先选每人的最新代表再分页，历史深度不会改变主卡数量。 */
 @Mapper
 public interface ReviewReadMapper {
+    @Select("SELECT COUNT(*) FROM reviews")
+    long countPublishedReviews();
+
     @Select("""
             <script>
             SELECT author_user_id, COUNT(*) AS total FROM reviews

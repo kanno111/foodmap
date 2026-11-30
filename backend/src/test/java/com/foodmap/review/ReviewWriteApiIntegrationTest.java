@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.foodmap.restaurant.service.RestaurantReviewApplicationService;
+import com.foodmap.review.mapper.ReviewReadMapper;
 import com.foodmap.security.TestJwtKeys;
 import com.foodmap.security.config.AuthenticationProperties;
 import com.foodmap.security.service.LoginSessionService;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -60,6 +62,7 @@ class ReviewWriteApiIntegrationTest {
     @Autowired AuthenticationProperties authentication;
     @MockitoBean LoginSessionService sessions;
     @MockitoSpyBean RestaurantReviewApplicationService statistics;
+    @MockitoSpyBean ReviewReadMapper reviewReads;
     @MockitoSpyBean com.foodmap.restaurant.mapper.RestaurantSearchOutboxMapper outboxMapper;
     private String owner, other, admin;
     private RestaurantReviewApplicationService statisticsTarget;
@@ -164,6 +167,42 @@ class ReviewWriteApiIntegrationTest {
 
     private long count(String table) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);
+    }
+
+    @Test
+    void adminStatisticsCountsRetainedPublishedReviewsIndependentlyOfDailyCollection()
+            throws Exception {
+        String endpoint = "/api/admin/activity-statistics";
+        mvc.perform(get(endpoint).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(endpoint).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enabled").value(false))
+                .andExpect(jsonPath("$.data.totalReviewCount").value(0));
+
+        long older = publishId(owner, 7, true);
+        jdbc.update("UPDATE reviews SET created_at='2025-01-01 00:00:00' WHERE id=?", older);
+        publishId(owner, 8, true);
+        var request = input(8, true, UUID.randomUUID().toString());
+        publish(other, 2, request).andExpect(status().isCreated());
+        publish(other, 2, request).andExpect(status().isOk());
+        jdbc.update("UPDATE restaurants SET deleted_at=CURRENT_TIMESTAMP(6),"
+                + " delete_reason_code='ADMIN_REMOVAL',deleted_by=33 WHERE id=2");
+        mvc.perform(get(endpoint).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalReviewCount").value(3));
+
+        removeReview(owner, older).andExpect(status().isNoContent());
+        mvc.perform(get(endpoint).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalReviewCount").value(2));
+
+        doThrow(new DataAccessResourceFailureException("isolated count failure"))
+                .when(reviewReads).countPublishedReviews();
+        mvc.perform(get(endpoint).header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.currentDate").isNotEmpty())
+                .andExpect(jsonPath("$.data.totalReviewCount").isEmpty());
     }
 
     @Test

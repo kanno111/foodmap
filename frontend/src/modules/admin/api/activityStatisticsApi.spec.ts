@@ -22,8 +22,20 @@ describe('统计读取协议投影', () => {
       headers: { Authorization: 'Bearer original-token' },
     })
     expect(result.sevenDayActiveUserCount).toBe(436)
+    expect(result.totalReviewCount).toBe(2148)
     expect(result).not.toHaveProperty('users')
     expect(result.days[0]).not.toHaveProperty('userId')
+  })
+  it.each([
+    [0, 0],
+    [null, null],
+    [undefined, null],
+    [-1, null],
+  ])('总点评数 %s 单独校验并保留其他指标', async (raw, expected) => {
+    respond({ ...activityStatisticsFixture(), totalReviewCount: raw })
+    const result = await load()
+    expect(result.totalReviewCount).toBe(expected)
+    expect(result.sevenDayActiveUserCount).toBe(436)
   })
   it('未启用允许空结果，不能带假0或历史数据', async () => {
     const data = {

@@ -109,6 +109,7 @@ export async function fetchActivityStatistics(
     currentDate: data.currentDate,
     fetchedAt: data.fetchedAt,
     sevenDayActiveUserCount: data.sevenDayActiveUserCount,
+    totalReviewCount: count(data.totalReviewCount) ? data.totalReviewCount : null,
     sevenDayCollectionStatus: data.sevenDayCollectionStatus,
     days,
   }

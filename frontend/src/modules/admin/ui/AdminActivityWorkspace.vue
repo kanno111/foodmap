@@ -41,6 +41,10 @@ const summaries = computed(() => [
     label: '今日发布点评',
     value: today.value?.publishedReviewCount,
   },
+  {
+    label: '总点评数',
+    value: data.value?.totalReviewCount,
+  },
 ])
 const range = computed(() =>
   data.value

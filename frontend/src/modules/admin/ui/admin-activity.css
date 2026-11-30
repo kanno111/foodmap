@@ -41,7 +41,7 @@
 }
 .activity-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 26px 0;
   margin-bottom: 22px;
   border: 1px solid var(--admin-divider);
@@ -284,10 +284,10 @@
     padding: 28px 24px;
   }
   .activity-metric {
-    padding: 0 18px;
+    padding: 0 10px;
   }
   .activity-metric-number {
-    font-size: 32px;
+    font-size: 28px;
   }
   .activity-current-note {
     display: block;
@@ -323,8 +323,11 @@
   .activity-metric {
     padding: 21px 20px;
   }
-  .activity-metric:nth-child(3) {
+  .activity-metric:nth-child(odd) {
     border-left: 0;
+  }
+  .activity-metric:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .activity-metric:nth-child(n + 3) {
     border-top: 1px solid var(--admin-divider);

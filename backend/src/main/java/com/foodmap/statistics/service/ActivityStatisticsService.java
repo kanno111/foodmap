@@ -1,6 +1,7 @@
 package com.foodmap.statistics.service;
 
 import com.foodmap.common.exception.BusinessException;
+import com.foodmap.review.service.ReviewReadService;
 import com.foodmap.statistics.config.ActivityStatisticsProperties;
 import com.foodmap.statistics.entity.ActivityDailySummary;
 import com.foodmap.statistics.exception.ActivityStatisticsErrorCode;
@@ -36,6 +37,7 @@ public class ActivityStatisticsService {
     private final ActivityStatisticsWriterService writer;
     private final ActivityRedisStore redis;
     private final ActivityTime time;
+    private final ReviewReadService reviews;
     private final Set<LocalDate> failedDates = new HashSet<>();
     private Instant started;
     private Instant lastObserved;
@@ -216,7 +218,18 @@ public class ActivityStatisticsService {
         }
     }
 
-    public synchronized ActivityStatisticsVo read() {
+    public ActivityStatisticsVo read() {
+        var result = readDailyStatistics();
+        try {
+            // 点评存量独立于日采集，读库时不占用日统计的同步锁。
+            result.setTotalReviewCount(safe(reviews.countPublishedReviews()));
+        } catch (RuntimeException failure) {
+            log.warn("点评总数读取失败，type={}", failure.getClass().getSimpleName());
+        }
+        return result;
+    }
+
+    private synchronized ActivityStatisticsVo readDailyStatistics() {
         try {
             Instant now = now();
             LocalDate today = date(now);
