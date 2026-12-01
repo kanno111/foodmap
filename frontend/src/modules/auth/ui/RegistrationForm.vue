@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppLink from '@/shared/ui/AppLink.vue'
+import ResourceLink from '@/shared/ui/ResourceLink.vue'
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -260,6 +261,15 @@ onBeforeUnmount(() => {
             : '验证码5分钟内有效，同一邮箱60秒内只能发送一次。'
         }}
       </small>
+      <ResourceLink
+        v-if="!alumni"
+        class="student-email-link"
+        href="http://mail.std.uestc.edu.cn/"
+        target="_blank"
+      >
+        <span class="student-email-link-label">打开电子科技大学学生邮箱</span>
+        <span aria-hidden="true">↗</span>
+      </ResourceLink>
     </div>
 
     <div class="form-field">
@@ -472,6 +482,26 @@ onBeforeUnmount(() => {
   color: #80786d;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.student-email-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 4px;
+  color: #945100;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.student-email-link-label {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.student-email-link:hover,
+.student-email-link:focus-visible {
+  color: #633907;
 }
 
 .field-with-action {

@@ -31,6 +31,7 @@ describe('注册方式', () => {
   afterEach(() => {
     app.unmount()
     host.remove()
+    vi.restoreAllMocks()
   })
 
   function fill(fields: Record<string, string>) {
@@ -53,6 +54,23 @@ describe('注册方式', () => {
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await nextTick()
   }
+
+  it('仅学生注册提供在新标签页打开的学生邮箱入口', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const link = host.querySelector<HTMLAnchorElement>('.student-email-link')!
+    expect(link.textContent).toContain('打开电子科技大学学生邮箱')
+    link.click()
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      'http://mail.std.uestc.edu.cn/',
+      '_blank',
+      'noopener,noreferrer',
+    )
+
+    const [, alumni] = host.querySelectorAll<HTMLButtonElement>('.registration-modes button')
+    alumni!.click()
+    await nextTick()
+    expect(host.querySelector('.student-email-link')).toBeNull()
+  })
 
   it.each(['', 'k7m4p9txw2c8n6rd'])('学生注册允许留空或填写推荐码 %s', async (code) => {
     expect(host.querySelector('label[for=register-invite]')?.textContent).toBe('邀请码（选填）')
