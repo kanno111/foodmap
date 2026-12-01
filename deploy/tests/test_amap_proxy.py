@@ -79,7 +79,7 @@ process.stdout.write(JSON.stringify(results));
             self.assertEqual(result["status"], 400)
             self.assertNotIn("target", result)
 
-    def test_supported_county_cities_match_the_picker_and_backend(self):
+    def test_supported_regions_and_county_cities_match_picker_and_backend(self):
         from urllib.parse import parse_qs
 
         root = SCRIPT.parents[2]
@@ -89,17 +89,20 @@ process.stdout.write(JSON.stringify(results));
         self.assertEqual({name for _, name, _ in cities}, set(whitelist.read_text(encoding="utf-8").splitlines()))
         county_codes = [code for code, _, _ in cities if not code.endswith("00")]
         self.assertEqual(len(county_codes), 22)
-        rejected = ("429021", "469021", "659014")
+        regions = {"710000": "台湾省", "810000": "香港特别行政区", "820000": "澳门特别行政区"}
+        self.assertEqual({code: name for code, name, _ in cities if code in regions}, regions)
+        allowed = [*county_codes, *regions]
+        rejected = ("429021", "469021", "659014", "440000", "830000")
         responses = self.run_requests([
             {"args": f"keywords=test&city={code}&citylimit=true"}
-            for code in [*county_codes, *rejected]
+            for code in [*allowed, *rejected]
         ])
-        for code, response in zip(county_codes, responses):
+        for code, response in zip(allowed, responses):
             self.assertEqual(response["target"], "@foodmap_amap_rest")
             query = parse_qs(response["query"])
             self.assertEqual(query["city"], [code])
             self.assertEqual(query["citylimit"], ["true"])
-        for response in responses[len(county_codes):]:
+        for response in responses[len(allowed):]:
             self.assertEqual(response["status"], 400)
 
     def test_forbidden_paths_methods_and_encoded_path_delimiters_never_redirect(self):

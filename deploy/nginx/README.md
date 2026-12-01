@@ -123,7 +123,7 @@ sudo python3 /opt/foodmap/nginx-jsonp-update-20261120/update-jsonp.py
 
 ### 提交店铺按城市搜索
 
-发布 Web 城市选择前，将当前版本的 `update-jsonp.py`、`amap-proxy.js` 和 `amap-proxy-common.conf` 放在服务器同一目录，以管理员权限运行该目录下的 `sudo python3 update-jsonp.py`。更新脚本接受原始代理、JSONP 修复和上一版城市选择代理的已知指纹，沿用备份、校验及失败恢复流程。更新后可请求 `GET /_AMapService/v3/place/text?keywords=回味香厨&city=419001&citylimit=true`，核对返回门店的 `adname` 为 `济源市`。应用发布后通过提交店铺页面分别搜索成都、重庆和济源，检查结果中的城市和地址。
+发布 Web 城市选择前，将当前版本的 `update-jsonp.py`、`amap-proxy.js` 和 `amap-proxy-common.conf` 放在服务器同一目录，以管理员权限运行该目录下的 `sudo python3 update-jsonp.py`。更新脚本接受已知旧版指纹，沿用备份、校验及失败恢复流程。香港、澳门和台湾分别使用 `810000`、`820000` 和 `710000`。发布后通过提交店铺页面分别搜索成都、重庆、济源和新加的三个地区，核对结果和回填的归属。
 
 - 初始化只用于全新服务器，拒绝既有项目配置、同名符号链接或除Ubuntu默认站点之外的已启用站点。原默认站点文件不删除，停用其启用链接前保存原内容和链接目标到root专属`/etc/nginx/.foodmap-before-*/`。
 - 项目配置安装到`/etc/nginx/sites-available/foodmap`，启用链接为`sites-enabled/foodmap`；代理脚本和公用配置位于`/etc/nginx/foodmap/`，凭据配置仅root以0600读取。真实JS Key和安全密钥只在私有文件中提供，不进入源码。

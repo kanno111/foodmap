@@ -38,13 +38,13 @@ interface PlaceSearchResult {
 }
 
 function matchesCity(poi: PlaceFields, city: AMapSearchCity): boolean {
-  const municipality = city.adcode.endsWith('0000')
+  const provinceLevel = city.adcode.endsWith('0000')
   const directCountyCity = !city.adcode.endsWith('00')
   if (typeof poi.adcode === 'string' && /^\d{6}$/.test(poi.adcode)) {
     // 省直辖县级市在同一个省级汇总码下并列，四位前缀会混入其他县级市。
     if (directCountyCity) return poi.adcode === city.adcode
-    // 直辖市使用省级前缀，其他城市使用地级前缀，均包含下辖区县及县级市。
-    const prefix = city.adcode.slice(0, municipality ? 2 : 4)
+    // 直辖市和港澳台按省级前缀核对，其他城市按地级前缀核对。
+    const prefix = city.adcode.slice(0, provinceLevel ? 2 : 4)
     return poi.adcode.startsWith(prefix)
   }
   // 高德基础地点数据可能省略区划码，把直辖县级市写在区县字段。
@@ -52,7 +52,7 @@ function matchesCity(poi: PlaceFields, city: AMapSearchCity): boolean {
     const district = typeof poi.adname === 'string' && poi.adname
     return (district || poi.cityname) === city.name
   }
-  return poi.cityname === city.name || (municipality && poi.pname === city.name)
+  return poi.cityname === city.name || (provinceLevel && poi.pname === city.name)
 }
 
 function normalizePlaces(

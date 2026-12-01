@@ -23,6 +23,18 @@ class RestaurantReadServiceTest {
             mock(com.foodmap.restaurant.service.RestaurantPhotoService.class);
     private final RestaurantReadService service = new RestaurantReadService(mapper, albums);
 
+    @Test
+    void shouldAllowHongKongMacaoAndTaiwanInCatalogAndMap() {
+        var regions = List.of("香港特别行政区", "澳门特别行政区", "台湾省");
+        when(mapper.selectVisibleCities()).thenReturn(regions);
+
+        assertThat(service.cities()).containsExactlyElementsOf(regions);
+        for (String region : regions) {
+            assertThat(service.cityMapBounds(region)).isNull();
+            verify(mapper).selectCityMapBounds(region);
+        }
+    }
+
     /** 无结果与越界页都返回正确元数据，且不执行无效的IN空集合或额外分页SQL。 */
     @Test
     void shouldPreserveTotalsForOutOfRangePage() {

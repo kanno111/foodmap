@@ -31,25 +31,27 @@ describe('高德安全代理', () => {
     expect(target.searchParams.getAll('s')).toEqual(['rsv3'])
     expect(target.searchParams.has('S')).toBe(false)
   })
-  it('按所选区划码转发全部省直辖县级市，继续拒绝其余县级区划', () => {
+  it('按所选区划码转发港澳台及省直辖县级市，保留其他区划的限制', () => {
     const countyCities = cityRows
       .map(([adcode]) => adcode)
       .filter((code) => code && !code.endsWith('00'))
     expect(countyCities).toHaveLength(22)
+    const regions = ['710000', '810000', '820000']
+    const codes = [...countyCities, ...regions]
     vi.mocked(https.get).mockImplementation(() => new PassThrough() as never)
 
-    for (const adcode of countyCities) {
+    for (const adcode of codes) {
       proxy(`/v3/place/text?keywords=eat&city=${adcode}&citylimit=true`)
     }
     expect(
       vi.mocked(https.get).mock.calls.map(([target]) => (target as URL).searchParams.get('city')),
-    ).toEqual(countyCities)
-    for (const adcode of ['429021', '469021', '659014']) {
+    ).toEqual(codes)
+    for (const adcode of ['429021', '469021', '659014', '440000', '830000']) {
       expect(proxy(`/v3/place/text?keywords=eat&city=${adcode}&citylimit=true`).statusCode).toBe(
         400,
       )
     }
-    expect(https.get).toHaveBeenCalledTimes(countyCities.length)
+    expect(https.get).toHaveBeenCalledTimes(codes.length)
   })
   function proxy(url: string, method = 'GET', secret = 'server-only-secret') {
     let handler!: (req: IncomingMessage, res: ServerResponse) => void
